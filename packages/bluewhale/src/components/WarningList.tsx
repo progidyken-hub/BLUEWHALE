@@ -1,62 +1,53 @@
-import React, { CSSProperties } from 'react';
+import React from 'react';
+import { isHighRiskWarningCode, WARNING_STYLES } from './TypeBadge';
 
-/** A single warning message string. */
-export type WarningItem = string;
-
-const containerStyle = {
-  backgroundColor: '#fffbeb',
-  borderColor: '#fcd34d',
-};
-
-interface WarningListProps {
-  warnings: WarningItem[];
-  /** Additional CSS class names merged onto the root element. */
-  className?: string;
-  /** Inline styles applied to the root element. */
-  style?: CSSProperties;
+export interface Warning {
+  code: string;
+  message: string;
 }
 
-const containerStyle = {
-  backgroundColor: '#fef3c7',
-  borderColor: '#fcd34d',
-};
+export interface WarningListProps {
+  warnings: Warning[];
+}
 
-export const WarningList: React.FC<WarningListProps> = ({ warnings, className, style }) => {
-  if (!warnings || warnings.length === 0) return null;
-
-  const rootClass = ['bw-warning-list', className].filter(Boolean).join(' ');
+export const WarningList: React.FC<WarningListProps> = ({ warnings }) => {
+  if (warnings.length === 0) {
+    return null;
+  }
 
   return (
     <div
-      className={rootClass}
+      role="status"
+      aria-live="polite"
       style={{
-        marginTop: '0.5rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.5rem',
         padding: '0.75rem',
-        backgroundColor: 'var(--bw-bg, #fffbeb)',
-        border: '1px solid var(--bw-warning, #fcd34d)',
-        borderRadius: '0.375rem',
-        color: 'var(--bw-warning, #92400e)',
-        fontSize: '0.875rem',
-        ...style,
+        borderRadius: '0.5rem',
+        backgroundColor: '#fef3c7',
+        border: '1px solid #f59e0b',
       }}
     >
-      <div
-        className="bw-warning-list__title"
-        style={{ fontWeight: 'bold', marginBottom: '0.25rem' }}
-      >
-        ⚠️ Warnings:
+      <div style={{ fontWeight: 600 }}>
+        <span aria-hidden="true">⚠️</span> Warnings:
       </div>
-      <ul className="bw-warning-list__items" style={{ margin: 0, paddingLeft: '1.25rem' }}>
-        {warnings.map((warning, idx) => (
-          <li
-            key={idx}
-            className="bw-warning-item"
-            style={{ marginBottom: '0.25rem' }}
-          >
-            {warning}
-          </li>
-        ))}
+      <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
+        {warnings.map((warning, index) => {
+          const highRisk = isHighRiskWarningCode(warning.code);
+          const style = highRisk ? WARNING_STYLES[warning.code] : undefined;
+          return (
+            <li
+              key={`${warning.code}-${warning.message}-${index}`}
+              style={style}
+            >
+              <strong>{warning.code}:</strong> {warning.message}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 };
+
+export default WarningList;
