@@ -134,6 +134,50 @@
     "addressKind": {
       "type": "string",
       "enum": ["KindG", "KindC", "KindM", "KindUnknown"]
+    },
+    "vectorCase": {
+      "type": "object",
+      "required": ["module", "description", "input", "expected", "tags"],
+      "properties": {
+        "module": {
+          "type": "string",
+          "enum": ["detect", "muxed_encode", "muxed_decode", "extract_routing", "extract_from_uri", "toml_lookup"]
+        },
+        "description": { "type": "string" },
+        "input": {
+          "type": "object",
+          "properties": {
+            "routingId": { "$ref": "#/definitions/routingId" },
+            "memo": {
+              "type": "object",
+              "required": ["type", "value"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "type": "string", "enum": ["text", "id", "hash", "return"] },
+                "value": { "type": "string" }
+              }
+            }
+          }
+        },
+        "expected": {
+          "type": "object",
+          "properties": {
+            "kind": { "$ref": "#/definitions/addressKind" },
+            "warnings": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/warning" }
+            },
+            "destinationError": { "$ref": "#/definitions/destinationError" }
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "enum": ["positive", "negative", "edge", "interop", "regression", "scope-boundary"]
+          }
+        },
+        "notes": { "type": "string" }
+      }
     }
   },
   "type": "object",
@@ -142,50 +186,7 @@
     "spec_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
     "cases": {
       "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["module", "description", "input", "expected", "tags"],
-        "properties": {
-          "module": {
-            "type": "string",
-            "enum": ["detect", "muxed_encode", "muxed_decode", "extract_routing", "extract_from_uri", "toml_lookup"]
-          },
-          "description": { "type": "string" },
-          "input": {
-            "type": "object",
-            "properties": {
-              "routingId": { "$ref": "#/definitions/routingId" },
-              "memo": {
-                "type": "object",
-                "required": ["type", "value"],
-                "additionalProperties": false,
-                "properties": {
-                  "type": { "type": "string", "enum": ["text", "id", "hash", "return"] },
-                  "value": { "type": "string" }
-                }
-              }
-            }
-          },
-          "expected": {
-            "type": "object",
-            "properties": {
-              "kind": { "$ref": "#/definitions/addressKind" },
-              "warnings": {
-                "type": "array",
-                "items": { "$ref": "#/definitions/warning" }
-              },
-              "destinationError": { "$ref": "#/definitions/destinationError" }
-            }
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "enum": ["positive", "negative", "edge", "interop", "regression", "scope-boundary"]
-            }
-          },
-          "notes": { "type": "string" }
-        }
-      }
+      "items": { "$ref": "#/definitions/vectorCase" }
     }
   }
 }
