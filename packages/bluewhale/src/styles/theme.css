@@ -4,6 +4,11 @@
   --bw-border: #cbd5e1;
   --bw-text: #1e293b;
   --bw-warning: #92400e;
+  --bw-danger-bg: #fef2f2;
+  --bw-danger-border: #dc2626;
+  --bw-danger-text: #7f1d1d;
+  --bw-danger-btn-bg: #b91c1c;
+  --bw-danger-btn-text: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -12,5 +17,10 @@
     --bw-border: #475569;
     --bw-text: #e2e8f0;
     --bw-warning: #fbbf24;
+    --bw-danger-bg: #3b0d0d;
+    --bw-danger-border: #f87171;
+    --bw-danger-text: #fecaca;
+    --bw-danger-btn-bg: #ef4444;
+    --bw-danger-btn-text: #1f0a0a;
   }
 }
