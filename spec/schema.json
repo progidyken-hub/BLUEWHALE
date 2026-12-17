@@ -134,6 +134,41 @@
     "addressKind": {
       "type": "string",
       "enum": ["KindG", "KindC", "KindM", "KindUnknown"]
+    },
+    "sep0007MemoType": {
+      "type": "string",
+      "enum": ["MEMO_ID", "MEMO_TEXT", "MEMO_HASH", "MEMO_RETURN"]
+    },
+    "sep0007UriCase": {
+      "type": "object",
+      "required": ["id", "description", "uri", "expected", "tags"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "uri": { "type": "string", "minLength": 1 },
+        "expected": {
+          "type": "object",
+          "required": ["valid"],
+          "additionalProperties": false,
+          "properties": {
+            "valid": { "type": "boolean" },
+            "destination": { "type": "string" },
+            "destinationKind": { "$ref": "#/definitions/addressKind" },
+            "memoType": { "$ref": "#/definitions/sep0007MemoType" },
+            "memoValue": { "type": "string" },
+            "callback": { "type": "string" },
+            "errorCode": { "type": "string" }
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "enum": ["positive", "negative", "edge", "interop", "regression", "security", "scope-boundary"]
+          }
+        },
+        "notes": { "type": "string" }
+      }
     }
   },
   "type": "object",
@@ -184,6 +219,19 @@
             }
           },
           "notes": { "type": "string" }
+        }
+      }
+    },
+    "sep0007_uris": {
+      "type": "object",
+      "required": ["spec_version", "cases"],
+      "additionalProperties": false,
+      "properties": {
+        "spec_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "cases": {
+          "type": "array",
+          "minItems": 25,
+          "items": { "$ref": "#/definitions/sep0007UriCase" }
         }
       }
     }
