@@ -58,6 +58,7 @@
         "docs/guides/flutter-incoming-payments",
         "docs/guides/flutter-web-bigint",
         "docs/guides/qr-and-deeplink-routing",
+        "docs/guides/sep0029-memo-requirements",
         "docs/guides/conformance"
       ]
     },
