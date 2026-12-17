@@ -171,6 +171,38 @@ Then in your CSS:
 .my-address-input .bw-address-input__input { /* ... */ }
 ```
 
+### Theme tokens
+
+`theme.css` exposes semantic CSS custom properties so components follow your
+app's theme. Tokens are defined for light mode by default, switched to dark
+mode via `@media (prefers-color-scheme: dark)`, and can be forced explicitly
+with `[data-theme="dark"]` / `.dark` or `[data-theme="light"]` on `<html>`
+(or any ancestor). An explicit `data-theme="light"` wins over a dark OS
+preference.
+
+| Token | Purpose |
+|---|---|
+| `--bw-bg` | Page / component background |
+| `--bw-surface` | Raised surface (cards, summary boxes) |
+| `--bw-surface-subtle` | Subtle surface (inputs, hints) |
+| `--bw-border` | Default border color |
+| `--bw-border-strong` | Emphasized border color |
+| `--bw-text` | Primary text |
+| `--bw-text-muted` | Secondary / hint text |
+| `--bw-focus-ring` | Focus ring color |
+| `--bw-warning` | Warning text / accent |
+| `--bw-warning-bg` | Warning banner background |
+| `--bw-warning-border` | Warning banner border |
+| `--bw-danger` | Danger text / accent |
+| `--bw-danger-bg` | Danger banner background |
+| `--bw-danger-border` | Danger banner border |
+| `--bw-badge-g-bg` / `--bw-badge-g-text` / `--bw-badge-g-border` | G-address badge colors |
+| `--bw-badge-m-bg` / `--bw-badge-m-text` / `--bw-badge-m-border` | M-address badge colors |
+| `--bw-badge-c-bg` / `--bw-badge-c-text` / `--bw-badge-c-border` | C-address badge colors |
+
+All light and dark foreground/background pairs meet WCAG 2.2 AA contrast
+(≥ 4.5:1 for normal text, ≥ 3:1 for UI borders and focus rings).
+
 ### Dark mode example
 
 ```tsx
