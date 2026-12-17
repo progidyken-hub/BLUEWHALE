@@ -1,0 +1,82 @@
+---
+title: "Muxed Encoding"
+description: "Encode and decode SEP-0023 muxed accounts with encodeMuxed and decodeMuxed."
+---
+
+Muxed accounts (SEP-0023) embed a 64-bit integer ID into a Stellar account address, allowing a single on-chain account to represent many logical sub-accounts.
+
+## `encodeMuxed`
+
+Encodes a base account address (`G...`) and a 64-bit unsigned integer ID into a muxed address (`M...`).
+
+<CodeGroup>
+```ts TypeScript
+import { encodeMuxed } from "@stellar-route/core-ts";
+
+const muxed = encodeMuxed(
+  "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+  123n,
+);
+// => "M..."
+```
+
+```go Go
+import corego "github.com/stellar-route/core-go"
+
+muxed, err := corego.EncodeMuxed(
+	"GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+	123,
+)
+if err != nil {
+	log.Fatal(err)
+}
+```
+
+```dart Dart
+import 'package:stellar_route_core/stellar_route_core.dart';
+
+final muxed = encodeMuxed(
+  'GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7',
+  123,
+);
+```
+</CodeGroup>
+
+## `decodeMuxed`
+
+Decodes a muxed address (`M...`) back into its base account and 64-bit ID.
+
+<CodeGroup>
+```ts TypeScript
+import { decodeMuxed } from "@stellar-route/core-ts";
+
+const { account, id } = decodeMuxed(muxed);
+// account: "G...", id: 123n
+```
+
+```go Go
+account, id, err := corego.DecodeMuxed(muxed)
+if err != nil {
+	log.Fatal(err)
+}
+```
+
+```dart Dart
+final decoded = decodeMuxed(muxed);
+// decoded.account, decoded.id
+```
+</CodeGroup>
+
+## Edge cases
+
+- `id = 0` is valid and produces a muxed address with a zero ID.
+- IDs up to `2^64 - 1` are supported; values above that range are rejected.
+- In TypeScript, IDs are `bigint` to avoid precision loss beyond `2^53 + 1`.
+
+## Errors
+
+| Code | Meaning |
+| --- | --- |
+| `INVALID_ACCOUNT` | Base address is not a valid `G...` account. |
+| `INVALID_MUXED_ADDRESS` | Input is not a valid `M...` muxed address. |
+| `ID_OUT_OF_RANGE` | ID is negative or exceeds `2^64 - 1`. |

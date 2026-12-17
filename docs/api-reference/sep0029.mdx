@@ -1,0 +1,115 @@
+---
+title: "SEP-0029 Memo Required"
+description: "Resolve SEP-0029 memo-required status from a Stellar TOML file with caching and SSRF-safe fetching."
+---
+
+SEP-0029 lets an anchor declare that a transaction memo is required. The SDK exposes a TOML cache and a resolver that fetch `stellar.toml` from an anchor's home domain and report whether a memo is required.
+
+## `StellarTomlCache`
+
+Caches parsed `stellar.toml` documents per home domain so repeated lookups do not re-fetch over the network.
+
+<CodeGroup>
+
+```ts TypeScript
+import { StellarTomlCache } from "@stellar-route/core";
+
+const cache = new StellarTomlCache({
+  ttlMs: 5 * 60 * 1000, // optional, defaults to 5 minutes
+});
+
+const toml = await cache.get("testanchor.stellar.org");
+console.log(toml.SEP_0029?.memo_required);
+```
+
+```go Go
+import "github.com/stellar-route/core-go"
+
+cache := core.NewStellarTomlCache(core.StellarTomlCacheOptions{
+	TTL: 5 * time.Minute,
+})
+
+toml, err := cache.Get(ctx, "testanchor.stellar.org")
+if err != nil {
+	return err
+}
+fmt.Println(toml.SEP0029.MemoRequired)
+```
+
+```dart Dart
+import 'package:stellar_route_core/stellar_route_core.dart';
+
+final cache = StellarTomlCache(
+  ttl: const Duration(minutes: 5),
+);
+
+final toml = await cache.get('testanchor.stellar.org');
+print(toml.sep0029?.memoRequired);
+```
+
+</CodeGroup>
+
+## `Sep29Resolver`
+
+Resolves whether a destination requires a memo by combining the cached TOML with the SEP-0029 rules.
+
+<CodeGroup>
+
+```ts TypeScript
+import { Sep29Resolver, StellarTomlCache } from "@stellar-route/core";
+
+const resolver = new Sep29Resolver({
+  cache: new StellarTomlCache(),
+});
+
+const result = await resolver.resolve("testanchor.stellar.org");
+if (result.memoRequired) {
+  // attach a memo before submitting the transaction
+}
+```
+
+```go Go
+import "github.com/stellar-route/core-go"
+
+resolver := core.NewSep29Resolver(core.Sep29ResolverOptions{
+	Cache: core.NewStellarTomlCache(core.StellarTomlCacheOptions{}),
+})
+
+result, err := resolver.Resolve(ctx, "testanchor.stellar.org")
+if err != nil {
+	return err
+}
+if result.MemoRequired {
+	// attach a memo before submitting the transaction
+}
+```
+
+```dart Dart
+import 'package:stellar_route_core/stellar_route_core.dart';
+
+final resolver = Sep29Resolver(
+  cache: StellarTomlCache(),
+);
+
+final result = await resolver.resolve('testanchor.stellar.org');
+if (result.memoRequired) {
+  // attach a memo before submitting the transaction
+}
+```
+
+</CodeGroup>
+
+## Security guarantees
+
+- **SSRF protection**: home domains are validated and resolved before fetching; private, loopback, and link-local addresses are rejected.
+- **Body caps**: `stellar.toml` responses are size-limited to prevent unbounded reads.
+- **Log redaction**: fetched URLs and TOML contents are redacted from logs.
+
+## Error codes
+
+| Code | Meaning |
+| --- | --- |
+| `SEP29_INVALID_DOMAIN` | The home domain failed validation. |
+| `SEP29_FETCH_FAILED` | The `stellar.toml` could not be fetched. |
+| `SEP29_PARSE_FAILED` | The `stellar.toml` could not be parsed. |
+| `SEP29_BODY_TOO_LARGE` | The response exceeded the configured body cap. |

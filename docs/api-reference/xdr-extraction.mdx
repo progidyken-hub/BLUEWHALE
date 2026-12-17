@@ -1,0 +1,118 @@
+---
+title: "XDR Envelope Extraction"
+description: "Extract SEP-0007 routing information directly from Stellar XDR transaction envelopes."
+---
+
+# XDR Envelope Extraction
+
+`ExtractRoutingFromXDR` decodes a base64-encoded Stellar transaction envelope (XDR) and extracts the SEP-0007 routing information embedded in the transaction memo, without requiring a full SEP-0007 URI.
+
+This is useful when you receive a signed transaction envelope and need to recover the routing destination, amount, and memo before submitting it to the network.
+
+## Signature
+
+<CodeGroup>
+
+```typescript TypeScript
+import { xdr } from "@stellar-route/core-ts";
+
+const routing = xdr.ExtractRoutingFromXDR(envelopeXdrBase64);
+```
+
+```go Go
+import "github.com/stellar-route/core-go/xdr"
+
+routing, err := xdr.ExtractRoutingFromXDR(envelopeXdrBase64)
+```
+
+```dart Dart
+import 'package:stellar_route_core/stellar_route_core.dart';
+
+final routing = Xdr.extractRoutingFromXDR(envelopeXdrBase64);
+```
+
+</CodeGroup>
+
+## Parameters
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `envelopeXdrBase64` | `string` | Base64-encoded XDR of a Stellar `TransactionEnvelope` (v0, v1, or fee-bump). |
+
+## Return value
+
+The extracted routing object contains the same fields as the SEP-0007 routing payload:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `destination` | `string` | Destination Stellar account (`G...`). |
+| `amount` | `string \| null` | Amount in stroops as a decimal string, if present. |
+| `memo` | `string \| null` | Memo text, if present. |
+| `memoType` | `string \| null` | XDR memo type (`text`, `id`, `hash`, `return`, or `none`). |
+| `muxedId` | `string \| null` | Muxed account ID as a decimal string, if the source/destination is muxed. |
+
+## Error codes
+
+| Code | Description |
+| --- | --- |
+| `INVALID_XDR` | The input is not valid base64 or not a decodable `TransactionEnvelope`. |
+| `UNSUPPORTED_ENVELOPE` | The envelope type is not supported (e.g. unknown discriminant). |
+| `MISSING_ROUTING_MEMO` | The envelope has no memo containing SEP-0007 routing data. |
+| `INVALID_MUXED_ID` | A muxed account ID could not be decoded. |
+
+## Edge cases
+
+- **`id = 0`** — A muxed account with ID `0` is valid and is returned as `"0"`, not treated as absent.
+- **`2^53 + 1`** — Muxed IDs above JavaScript's safe integer range are returned as decimal strings to avoid precision loss.
+- **`2^64 - 1`** — The maximum `uint64` muxed ID is preserved exactly as `"18446744073709551615"`.
+- **Fee-bump envelopes** — The inner transaction is unwrapped before extraction; the fee-bump source is not used as the routing destination.
+
+## Security guarantees
+
+- **Log redaction** — Extracted routing data is never written to logs by the library; callers are responsible for redacting sensitive memos.
+- **No network access** — `ExtractRoutingFromXDR` is a pure, offline operation and performs no network requests.
+- **Input size caps** — Envelope inputs are bounded to prevent excessive memory allocation on malformed payloads.
+
+## Examples
+
+<CodeGroup>
+
+```typescript TypeScript
+import { xdr } from "@stellar-route/core-ts";
+
+try {
+  const routing = xdr.ExtractRoutingFromXDR(envelopeXdrBase64);
+  console.log(routing.destination, routing.amount, routing.muxedId);
+} catch (err) {
+  if (err.code === "INVALID_XDR") {
+    console.error("Malformed envelope");
+  }
+}
+```
+
+```go Go
+import (
+	"fmt"
+	"github.com/stellar-route/core-go/xdr"
+)
+
+routing, err := xdr.ExtractRoutingFromXDR(envelopeXdrBase64)
+if err != nil {
+	fmt.Println("extraction failed:", err)
+	return
+}
+fmt.Println(routing.Destination, routing.Amount, routing.MuxedID)
+```
+
+```dart Dart
+import 'package:stellar_route_core/stellar_route_core.dart';
+
+try {
+  final routing = Xdr.extractRoutingFromXDR(envelopeXdrBase64);
+  print('${routing.destination} ${routing.amount} ${routing.muxedId}');
+} on XdrException catch (e) {
+  print('extraction failed: ${e.code}');
+}
+```
+
+</CodeGroup>

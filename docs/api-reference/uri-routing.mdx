@@ -1,0 +1,78 @@
+---
+title: "SEP-0007 URI Routing"
+description: "Extract routing information from SEP-0007 payment URIs"
+---
+
+## Overview
+
+`extractRoutingFromURI` parses a [SEP-0007](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0007.md) `web+stellar:` payment URI and returns the routing information needed to dispatch a payment to the correct anchor or wallet.
+
+It validates the URI scheme, decodes the `pay` operation, and extracts the destination account, asset, amount, memo, and any muxed account ID.
+
+## Signature
+
+<CodeGroup>
+
+```typescript TypeScript
+import { extractRoutingFromURI } from "@stellar/routing";
+
+const routing = extractRoutingFromURI(
+  "web+stellar:pay?destination=G...&amount=10&asset_code=USDC&asset_issuer=G..."
+);
+```
+
+```go Go
+import "github.com/stellar/routing"
+
+routing, err := routing.ExtractRoutingFromURI(
+    "web+stellar:pay?destination=G...&amount=10&asset_code=USDC&asset_issuer=G...",
+)
+```
+
+```dart Dart
+import 'package:stellar_routing/stellar_routing.dart';
+
+final routing = extractRoutingFromURI(
+  'web+stellar:pay?destination=G...&amount=10&asset_code=USDC&asset_issuer=G...',
+);
+```
+
+</CodeGroup>
+
+## Return value
+
+The returned routing object contains:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `destination` | `string` | Destination Stellar account (`G...`) |
+| `assetCode` | `string \| null` | Asset code, or `null` for native XLM |
+| `assetIssuer` | `string \| null` | Asset issuer (`G...`), or `null` for native XLM |
+| `amount` | `string \| null` | Amount as a decimal string |
+| `memo` | `string \| null` | Memo value, if present |
+| `memoType` | `string \| null` | Memo type (`text`, `id`, `hash`, `return`) |
+| `muxedId` | `string \| null` | Muxed account ID, if present |
+
+## Error codes
+
+| Code | Description |
+| --- | --- |
+| `INVALID_SCHEME` | URI does not use the `web+stellar:` scheme |
+| `UNSUPPORTED_OPERATION` | Operation is not `pay` |
+| `INVALID_DESTINATION` | Destination is not a valid Stellar account |
+| `INVALID_AMOUNT` | Amount is not a valid positive decimal |
+| `INVALID_ASSET` | Asset code/issuer pair is invalid |
+| `INVALID_MEMO` | Memo exceeds length limits or has an invalid type |
+
+## Edge cases
+
+- **Muxed accounts**: When the destination is a muxed account (`M...`), the base account is returned in `destination` and the muxed ID in `muxedId`. A muxed ID of `0` is treated as equivalent to a non-muxed account.
+- **Large muxed IDs**: IDs up to `2^64 - 1` are supported. Values above `2^53 - 1` are returned as strings to avoid precision loss in JavaScript.
+- **Native XLM**: Omit `asset_code` and `asset_issuer`; both fields are returned as `null`.
+- **URL encoding**: Query parameters are URL-decoded before validation.
+
+## Security guarantees
+
+- **Log redaction**: Destination accounts, memos, and amounts are redacted from debug logs by default.
+- **No network calls**: `extractRoutingFromURI` is pure and performs no I/O, so it cannot be used for SSRF.
+- **Input caps**: URIs longer than 2048 bytes are rejected before parsing to bound memory usage.

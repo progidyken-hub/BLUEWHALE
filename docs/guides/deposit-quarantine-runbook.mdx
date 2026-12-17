@@ -1,0 +1,115 @@
+---
+title: Deposit Quarantine Runbook
+sidebarTitle: Deposit Quarantine Runbook
+description: Operational guidance for persisting, alerting on, refunding, and reconciling quarantined unroutable and Soroban contract deposits.
+---
+
+This runbook is the operator-facing companion to the formal quarantine policy in [`spec/deposit-quarantine.md`](/spec/deposit-quarantine) and the routing lifecycle in [`spec/routing-state-machine.md`](/spec/routing-state-machine). It shows how an exchange should persist, alert on, refund, and manually reconcile deposits that cannot be routed to a user.
+
+A deposit is **quarantined** when the library cannot determine who it belongs to, or when the destination or sender is a Soroban contract. Quarantined deposits are held in a suspense account and are never credited automatically.
+
+## Quarantine triggers
+
+Every trigger below maps to a reason code defined in [`spec/deposit-quarantine.md`](/spec/deposit-quarantine). The library emits warning codes and destination errors; your system derives the quarantine reason from them.
+
+| Trigger | Library signal | Quarantine reason | Recommended action |
+|---|---|---|---|
+| Destination is a C-address | `destinationError` is `INVALID_DESTINATION` | `QUARANTINE_CONTRACT_DESTINATION` | Do not credit. Hold funds and return them to the sender under your refund policy. |
+| G-address with no memo and no routing ID | `routingId` is empty on a G-address with no memo | `QUARANTINE_NO_ROUTING_ID` | Hold. Ask the sender for the memo. Run the SEP-0029 check if your account requires a memo. |
+| Required memo missing | `MISSING_REQUIRED_MEMO` | `QUARANTINE_NO_ROUTING_ID` | Same as above. |
+| Memo text cannot be mapped to a routing ID | `MEMO_TEXT_UNROUTABLE` or `UNSUPPORTED_MEMO_TYPE` | `QUARANTINE_UNROUTABLE_MEMO` | Hold. Ask the sender for a routable memo. |
+| Memo ID malformed or above uint64 range | `MEMO_ID_INVALID_FORMAT` | `QUARANTINE_INVALID_MEMO_ID` | Hold. Ask the sender for a valid memo ID. |
+| Sender is a Soroban contract | `CONTRACT_SENDER_DETECTED` | `QUARANTINE_CONTRACT_SENDER` | Review before crediting. Confirm where a refund would go before returning funds. |
+
+An M-address always carries a routing ID, so it is not quarantined for a missing memo. See [`spec/routing-state-machine.md`](/spec/routing-state-machine) for the open point about a memo sent with an M-address.
+
+## Deposit lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending
+    Pending --> Routed: routingId resolved
+    Pending --> Quarantined: quarantine reason detected
+    Routed --> [*]: credited
+    Quarantined --> Resolved: sender supplies missing data
+    Quarantined --> Refunded: safe refund completed
+    Quarantined --> Escalated: manual review required
+    Resolved --> Routed: re-evaluate routing
+    Escalated --> Resolved: reviewer approves
+    Escalated --> Refunded: reviewer approves refund
+    Refunded --> [*]
+    Resolved --> [*]
+```
+
+## Persistence schema
+
+Persist every quarantined deposit before acknowledging the ledger cursor. A minimal schema:
+
+```sql
+CREATE TABLE quarantined_deposits (
+  id                BIGSERIAL PRIMARY KEY,
+  tx_hash           TEXT NOT NULL UNIQUE,
+  ledger_sequence   BIGINT NOT NULL,
+  destination       TEXT NOT NULL,
+  sender            TEXT,
+  memo_type         TEXT,
+  memo_value        TEXT,
+  reason_code       TEXT NOT NULL,
+  status            TEXT NOT NULL DEFAULT 'quarantined',
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at       TIMESTAMPTZ,
+  resolution        TEXT,
+  escalation_owner  TEXT
+);
+
+CREATE INDEX quarantined_deposits_reason_idx ON quarantined_deposits (reason_code, status);
+```
+
+Record the transaction hash, destination, memo, and reason code for every quarantined deposit. Never credit a user account while a deposit is in `quarantined` status.
+
+## Idempotent cursor checkpointing
+
+Process ledger events so that a crash or restart never double-credits or double-refunds:
+
+1. Read the last committed cursor from durable storage.
+2. For each ledger event, derive the routing result and quarantine reason.
+3. Insert the deposit row with `ON CONFLICT (tx_hash) DO NOTHING` so replays are idempotent.
+4. Only advance and persist the cursor **after** the deposit row is committed.
+5. On restart, resume from the persisted cursor and re-process any events after it; the unique `tx_hash` constraint makes replays safe.
+
+```sql
+INSERT INTO quarantined_deposits (tx_hash, ledger_sequence, destination, sender, memo_type, memo_value, reason_code)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (tx_hash) DO NOTHING;
+```
+
+## Alerting
+
+Use the Prometheus rules in [`examples/go-payment-listener/alerts.example.yml`](/examples/go-payment-listener/alerts.example.yml) as a starting point. Recommended thresholds:
+
+- **Any quarantine spike**: alert when `increase(quarantined_deposits_total[5m]) > 0` for `QUARANTINE_CONTRACT_DESTINATION` or `QUARANTINE_CONTRACT_SENDER`, since these indicate contract interaction that needs review.
+- **Sustained unroutable volume**: warn when `increase(quarantined_deposits_total{reason="QUARANTINE_NO_ROUTING_ID"}[15m]) > 10` to catch senders omitting memos.
+- **Stuck quarantine queue**: page when the oldest `quarantined` deposit is older than your holding period (for example, `time() - max(quarantined_deposit_age_seconds) > 86400`).
+- **Cursor lag**: alert when `ledger_cursor_lag_seconds > 60` to catch stalled checkpointing.
+
+Tune thresholds to your own compliance policy; this runbook does not set holding periods or escalation owners.
+
+## Safe refund checklist
+
+Before refunding any quarantined deposit, confirm the following:
+
+- [ ] The deposit is in `quarantined` status and has not been credited.
+- [ ] The reason code is recorded and matches the library signal.
+- [ ] For `QUARANTINE_CONTRACT_DESTINATION`: confirm the sender is a classic G-address that can receive a refund; a contract destination cannot be refunded to directly.
+- [ ] For `QUARANTINE_CONTRACT_SENDER`: verify sender ownership and confirm the contract can receive funds before returning them; a contract sender may not accept a classic refund.
+- [ ] For `QUARANTINE_NO_ROUTING_ID`, `QUARANTINE_UNROUTABLE_MEMO`, and `QUARANTINE_INVALID_MEMO_ID`: contact the sender and give them a chance to supply the missing or corrected memo before refunding.
+- [ ] The refund transaction hash is recorded and the deposit status is updated to `refunded`.
+- [ ] The refund is idempotent: re-running the refund job does not send funds twice.
+
+## Manual reconciliation
+
+1. Do not credit any user account.
+2. Move funds to a suspense account and record the transaction hash, destination, memo, and reason code.
+3. Contact the sender, or the user you believe sent it, with the reason.
+4. Resolve as one of: credited after the sender supplies the missing data, refunded, or escalated for manual review.
+5. Set a holding period and an escalation owner in your own compliance policy.

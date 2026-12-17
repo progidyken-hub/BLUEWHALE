@@ -58,6 +58,8 @@
         "docs/guides/flutter-incoming-payments",
         "docs/guides/flutter-web-bigint",
         "docs/guides/qr-and-deeplink-routing",
+        "docs/guides/cli-debugging",
+        "docs/guides/deposit-quarantine-runbook",
         "docs/guides/conformance"
       ]
     },
@@ -73,7 +75,8 @@
       "pages": [
         "docs/api-reference/extract-routing",
         "docs/api-reference/parse",
-        "docs/api-reference/types"
+        "docs/api-reference/types",
+        "docs/api-reference/react-ui"
       ]
     },
     {

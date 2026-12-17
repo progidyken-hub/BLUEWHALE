@@ -1,0 +1,73 @@
+---
+title: "CLI Debugging with stellar-route"
+description: "Install, invoke, pipe, and interpret the stellar-route CLI shipped with @redishfish/bluewhale-core."
+---
+
+`@redishfish/bluewhale-core` ships a `stellar-route` CLI binary (`packages/core-ts/src/cli.ts`) for testing a destination + memo or a SEP-0007 QR URI directly from the terminal — no script required.
+
+## Installation
+
+Run it on demand with `npx`:
+
+```bash
+npx @redishfish/bluewhale-core --dest G... --memo 12345
+```
+
+Or install it globally:
+
+```bash
+npm install -g @redishfish/bluewhale-core
+stellar-route --dest G... --memo 12345
+```
+
+## Flags
+
+| Flag | Description |
+| --- | --- |
+| `--dest <address>` | Destination Stellar address (G, M, or C). |
+| `--memo <value>` | Memo to route alongside the destination. |
+| `--type <type>` | Memo type (e.g. `MEMO_ID`, `MEMO_TEXT`). |
+| `--uri <uri>` | A SEP-0007 `web+stellar:` URI to parse and route. |
+| `--stdin` | Read the destination/memo/URI payload from standard input. |
+| `--strict` | Treat warnings as errors (non-zero exit on any warning). |
+
+## Examples
+
+### G-address + MEMO_ID (`2^53+1`)
+
+```bash
+stellar-route --dest GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7 --memo 9007199254740993 --type MEMO_ID
+```
+
+A `MEMO_ID` above `2^53 - 1` cannot be represented safely as a JavaScript number; the CLI surfaces this in its JSON output so you can catch precision loss before it reaches production.
+
+### M-address + memo conflict
+
+```bash
+stellar-route --dest MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA --memo 12345 --type MEMO_ID
+```
+
+Muxed (M) addresses already encode an ID, so pairing one with a memo is a conflict. The CLI reports the conflict in the JSON output.
+
+### C-address rejection
+
+```bash
+stellar-route --dest CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM
+```
+
+Contract (C) addresses are not valid deposit destinations and are rejected.
+
+### Piping with `--stdin`
+
+```bash
+echo '{"dest":"G...","memo":"12345","type":"MEMO_ID"}' | stellar-route --stdin
+```
+
+## Output and exit codes
+
+The CLI prints a JSON object describing the routing result, including any warnings or errors. Exit codes follow the standard convention:
+
+- `0` — routing succeeded with no blocking issues.
+- Non-zero — an error occurred, or (with `--strict`) a warning was promoted to an error.
+
+Use the JSON output and exit code together in CI pipelines to fail fast on unsafe destinations or memo conflicts.
