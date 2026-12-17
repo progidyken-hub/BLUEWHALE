@@ -1,4 +1,4 @@
-import React, { useState, CSSProperties } from 'react';
+import React, { useState, useEffect, useId, CSSProperties } from 'react';
 
 export interface TruncatedAddressProps {
   address: string;
@@ -6,6 +6,7 @@ export interface TruncatedAddressProps {
   suffixLength?: number;
   className?: string;
   style?: CSSProperties;
+  copyOnClick?: boolean;
 }
 
 export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
@@ -14,18 +15,40 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
   suffixLength = 4,
   className,
   style,
+  copyOnClick = false,
 }) => {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const tooltipId = useId();
   const prefix = Math.max(0, Math.floor(prefixLength));
   const suffix = Math.max(0, Math.floor(suffixLength));
   const isTruncated = address.length > prefix + suffix;
   const visibleAddress = isTruncated
     ? `${address.slice(0, prefix)}...${suffix ? address.slice(-suffix) : ''}`
     : address;
-  const tooltipVisible = isTruncated && (hovered || focused || pinned);
+  const tooltipVisible = isTruncated && !dismissed && (hovered || focused || pinned);
   const rootClass = ['bw-truncated-address', className].filter(Boolean).join(' ');
+
+  useEffect(() => {
+    if (!tooltipVisible) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDismissed(true);
+        setPinned(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [tooltipVisible]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
 
   if (!isTruncated) {
     return (
@@ -45,14 +68,39 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
         title={address}
         aria-label={address}
         aria-expanded={tooltipVisible}
+        aria-describedby={tooltipVisible ? tooltipId : undefined}
         className="bw-truncated-address__trigger"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onClick={() => setPinned((value) => !value)}
+        onMouseEnter={() => {
+          setDismissed(false);
+          setHovered(true);
+        }}
+        onMouseLeave={() => {
+          setHovered(false);
+          setDismissed(false);
+        }}
+        onFocus={() => {
+          setDismissed(false);
+          setFocused(true);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          setDismissed(false);
+        }}
+        onClick={() => {
+          setDismissed(false);
+          setPinned((value) => !value);
+          if (copyOnClick && typeof navigator !== 'undefined' && navigator.clipboard) {
+            navigator.clipboard.writeText(address).then(
+              () => setCopied(true),
+              () => undefined,
+            );
+          }
+        }}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') setPinned(false);
+          if (event.key === 'Escape') {
+            setDismissed(true);
+            setPinned(false);
+          }
         }}
         style={{
           border: 0,
@@ -68,8 +116,11 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
       </button>
       {tooltipVisible && (
         <span
+          id={tooltipId}
           role="tooltip"
           className="bw-truncated-address__tooltip"
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
           style={{
             position: 'absolute',
             zIndex: 1,
@@ -86,6 +137,26 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
           }}
         >
           {address}
+        </span>
+      )}
+      {copyOnClick && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="bw-truncated-address__status"
+          style={{
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            padding: 0,
+            margin: -1,
+            overflow: 'hidden',
+            clip: 'rect(0, 0, 0, 0)',
+            whiteSpace: 'nowrap',
+            border: 0,
+          }}
+        >
+          {copied ? 'Address copied to clipboard' : ''}
         </span>
       )}
     </span>
