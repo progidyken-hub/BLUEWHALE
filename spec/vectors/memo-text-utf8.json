@@ -16,7 +16,12 @@
     },
     "expected": {
       "error": "MEMO_TEXT_TOO_LONG",
-      "byteLength": 29
+      "severity": "error",
+      "byteLength": 29,
+      "context": {
+        "byteLength": 29,
+        "maxByteLength": 28
+      }
     }
   },
   {
@@ -36,7 +41,12 @@
     },
     "expected": {
       "error": "MEMO_TEXT_TOO_LONG",
-      "byteLength": 30
+      "severity": "error",
+      "byteLength": 30,
+      "context": {
+        "byteLength": 30,
+        "maxByteLength": 28
+      }
     }
   },
   {
@@ -66,7 +76,27 @@
     },
     "expected": {
       "error": "MEMO_TEXT_TOO_LONG",
-      "byteLength": 29
+      "severity": "error",
+      "byteLength": 29,
+      "context": {
+        "byteLength": 29,
+        "maxByteLength": 28
+      }
+    }
+  },
+  {
+    "description": "10 three-byte characters: 30 bytes",
+    "input": {
+      "text": "中中中中中中中中中中"
+    },
+    "expected": {
+      "error": "MEMO_TEXT_TOO_LONG",
+      "severity": "error",
+      "byteLength": 30,
+      "context": {
+        "byteLength": 30,
+        "maxByteLength": 28
+      }
     }
   },
   {
@@ -86,7 +116,27 @@
     },
     "expected": {
       "error": "MEMO_TEXT_TOO_LONG",
-      "byteLength": 29
+      "severity": "error",
+      "byteLength": 29,
+      "context": {
+        "byteLength": 29,
+        "maxByteLength": 28
+      }
+    }
+  },
+  {
+    "description": "8 four-byte characters: 32 bytes",
+    "input": {
+      "text": "😀😀😀😀😀😀😀😀"
+    },
+    "expected": {
+      "error": "MEMO_TEXT_TOO_LONG",
+      "severity": "error",
+      "byteLength": 32,
+      "context": {
+        "byteLength": 32,
+        "maxByteLength": 28
+      }
     }
   },
   {
@@ -106,7 +156,12 @@
     },
     "expected": {
       "error": "MEMO_TEXT_TOO_LONG",
-      "byteLength": 29
+      "severity": "error",
+      "byteLength": 29,
+      "context": {
+        "byteLength": 29,
+        "maxByteLength": 28
+      }
     }
   },
   {
@@ -116,7 +171,62 @@
     },
     "expected": {
       "error": "MEMO_TEXT_TOO_LONG",
-      "byteLength": 29
+      "severity": "error",
+      "byteLength": 29,
+      "context": {
+        "byteLength": 29,
+        "maxByteLength": 28
+      }
+    }
+  },
+  {
+    "description": "combining-mark sequence: 14 e + combining acute (2 bytes each) = 28 bytes",
+    "input": {
+      "text": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"
+    },
+    "expected": {
+      "accepted": true,
+      "byteLength": 28
+    }
+  },
+  {
+    "description": "combining-mark sequence: 15 e + combining acute (2 bytes each) = 30 bytes",
+    "input": {
+      "text": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"
+    },
+    "expected": {
+      "error": "MEMO_TEXT_TOO_LONG",
+      "severity": "error",
+      "byteLength": 30,
+      "context": {
+        "byteLength": 30,
+        "maxByteLength": 28
+      }
+    }
+  },
+  {
+    "description": "ZWJ family emoji sequence (👨‍👩‍👧‍👦): 25 bytes",
+    "input": {
+      "text": "👨‍👩‍👧‍👦"
+    },
+    "expected": {
+      "accepted": true,
+      "byteLength": 25
+    }
+  },
+  {
+    "description": "ZWJ family emoji sequence plus 4 ASCII: 29 bytes",
+    "input": {
+      "text": "👨‍👩‍👧‍👦aaaa"
+    },
+    "expected": {
+      "error": "MEMO_TEXT_TOO_LONG",
+      "severity": "error",
+      "byteLength": 29,
+      "context": {
+        "byteLength": 29,
+        "maxByteLength": 28
+      }
     }
   }
 ]
