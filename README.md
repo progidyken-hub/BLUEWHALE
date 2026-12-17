@@ -97,3 +97,8 @@ The building blocks (`TypeBadge`, `MemoField`, `WarningList`) are also exported 
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Handsoff notes
+
+<!-- handsoff-issue-660 -->
+- #660: spec: Extend scripts/generate-vectors-from-horizon.js to emit Soroban C-address and XDR envelope fixtures
