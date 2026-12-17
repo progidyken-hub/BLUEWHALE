@@ -26,10 +26,14 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
     : address;
   const tooltipVisible = isTruncated && (hovered || focused || pinned);
   const rootClass = ['bw-truncated-address', className].filter(Boolean).join(' ');
+  const bidiIsolation: CSSProperties = {
+    direction: 'ltr',
+    unicodeBidi: 'isolate',
+  };
 
   if (!isTruncated) {
     return (
-      <span className={rootClass} style={style}>
+      <span className={rootClass} style={{ ...bidiIsolation, ...style }} dir="ltr">
         {address}
       </span>
     );
@@ -46,6 +50,7 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
         aria-label={address}
         aria-expanded={tooltipVisible}
         className="bw-truncated-address__trigger"
+        dir="ltr"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onFocus={() => setFocused(true)}
@@ -62,6 +67,7 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
           font: 'inherit',
           textAlign: 'inherit',
           cursor: 'pointer',
+          ...bidiIsolation,
         }}
       >
         {visibleAddress}
@@ -70,11 +76,12 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
         <span
           role="tooltip"
           className="bw-truncated-address__tooltip"
+          dir="ltr"
           style={{
             position: 'absolute',
             zIndex: 1,
             top: '100%',
-            left: 0,
+            insetInlineStart: 0,
             maxWidth: 'min(90vw, 32rem)',
             padding: '0.375rem 0.5rem',
             border: '1px solid var(--bw-border, #cbd5e1)',
@@ -83,6 +90,7 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
             color: 'var(--bw-text, #1e293b)',
             overflowWrap: 'anywhere',
             whiteSpace: 'normal',
+            ...bidiIsolation,
           }}
         >
           {address}

@@ -33,3 +33,44 @@
     min-height: 44px;
   }
 }
+
+/*
+ * RTL (dir="rtl") layout support.
+ *
+ * Components use physical inline styles (left, padding-left, margin-left,
+ * border-left-width) as defaults. In RTL containers those physical rules
+ * overlap the TypeBadge with the address text and misplace accent borders.
+ * These logical-property overrides mirror the inline defaults so the layout
+ * flips cleanly under dir="rtl" while leaving LTR rendering untouched.
+ */
+[dir='rtl'] .bw-address-input {
+  padding-inline-start: 3rem !important;
+  padding-inline-end: 0.75rem !important;
+}
+
+[dir='rtl'] .bw-address-input__badge {
+  inset-inline-start: 0.5rem !important;
+  inset-inline-end: auto !important;
+}
+
+[dir='rtl'] .bw-address-input__copy {
+  margin-inline-start: 0.5rem !important;
+  margin-inline-end: 0 !important;
+}
+
+[dir='rtl'] .bw-memo-conflict-warning {
+  border-inline-start-width: 6px !important;
+  border-inline-end-width: 0 !important;
+}
+
+/*
+ * Bidirectional isolation for Stellar StrKey addresses and numeric routing IDs.
+ * Raw base32 values must always read left-to-right, even inside RTL
+ * containers, so punctuation and truncation ellipses are not scrambled.
+ */
+.bw-address-input__value,
+.bw-truncated-address,
+.bw-routing-id {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

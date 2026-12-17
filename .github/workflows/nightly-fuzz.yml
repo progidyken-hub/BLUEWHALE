@@ -36,13 +36,24 @@ jobs:
         id: fuzz
         working-directory: packages/core-go
         run: |
+          set +e
           go test ./address \
             -run '^$' \
             -fuzz '^${{ matrix.target }}$' \
             -fuzztime "${{ inputs.fuzztime || '2h' }}"
+          rc=$?
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -eq 0 ]; then
+            echo "result=pass" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 1 ] && grep -qE 'failing input|panic:|Failing input' <<< "$(go test ./address -run '^${{ matrix.target }}$' 2>&1 || true)"; then
+            echo "result=crasher" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=infra" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$rc"
 
       - name: Archive crashing seed inputs
-        if: failure() && steps.fuzz.outcome == 'failure'
+        if: failure() && steps.fuzz.outcome == 'failure' && steps.fuzz.outputs.result == 'crasher'
         uses: actions/upload-artifact@v7
         with:
           name: crashers-go-${{ matrix.target }}-${{ github.run_id }}
@@ -50,12 +61,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-      - name: File GitHub issue on crasher discovery
-        if: failure()
+      - name: File or update GitHub issue on crasher discovery
+        if: failure() && steps.fuzz.outcome == 'failure' && steps.fuzz.outputs.result == 'crasher'
         uses: actions/github-script@v9
         with:
           script: |
-            const title = `🐛 Nightly fuzz crasher: Go \`${{ matrix.target }}\` (run #${{ github.run_id }})`;
+            const target = '${{ matrix.target }}';
+            const runUrl = `${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`;
+            const titlePrefix = `🐛 Nightly fuzz crasher: Go \`${target}\``;
             const body = [
               '## Nightly Fuzzing Failure',
               '',
@@ -63,19 +76,19 @@ jobs:
               '',
               `| Field | Value |`,
               `|-------|-------|`,
-              `| **Target** | \`${{ matrix.target }}\` |`,
-              `| **Workflow run** | [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |`,
+              `| **Target** | \`${target}\` |`,
+              `| **Workflow run** | [${{ github.run_id }}](${runUrl}) |`,
               `| **Branch/ref** | \`${{ github.ref_name }}\` |`,
               `| **Triggered by** | ${{ github.event_name }} |`,
               '',
               '## Reproducing',
               '',
               '1. Download the **crashers** artifact attached to the workflow run above.',
-              '2. Place the crashing input under `packages/core-go/address/testdata/fuzz/${{ matrix.target }}/`.',
+              `2. Place the crashing input under \`packages/core-go/address/testdata/fuzz/${target}/\`.`,
               '3. Run:',
               '   ```bash',
               '   cd packages/core-go',
-              '   go test ./address -run ${{ matrix.target }}',
+              `   go test ./address -run ${target}`,
               '   ```',
               '',
               '## Next Steps',
@@ -85,13 +98,31 @@ jobs:
               '- [ ] Fix the underlying bug and open a PR referencing this issue.',
             ].join('\n');
 
-            await github.rest.issues.create({
+            const { data: openIssues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title,
-              body,
-              labels: ['bug', 'fuzzing', 'ci'],
+              state: 'open',
+              labels: 'fuzzing,ci',
+              per_page: 100,
             });
+            const existing = openIssues.find((i) => i.title.startsWith(titlePrefix));
+
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: `Another nightly run reproduced this crasher: [run #${{ github.run_id }}](${runUrl})`,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: `${titlePrefix} (run #${{ github.run_id }})`,
+                body,
+                labels: ['bug', 'fuzzing', 'ci'],
+              });
+            }
 
   fuzz-rust:
     name: "Rust – rust-address-fuzzer (2 h)"
@@ -106,6 +137,7 @@ jobs:
       - name: Run Rust fuzzer for ${{ inputs.fuzztime || '2h' }}
         id: fuzz
         run: |
+          set +e
           cd examples/rust-address-fuzzer
           # Convert Go-style duration to seconds for the Rust runner.
           # Accepts '2h', '30m', '90s', or plain integer seconds.
@@ -120,9 +152,22 @@ jobs:
             SECS=7200
           fi
           cargo run --release -- --random 100000 --max-iterations 100000 --time-limit "$SECS"
+          rc=$?
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -eq 0 ]; then
+            echo "result=pass" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 2 ]; then
+            # clap exits with code 2 on CLI parse errors — not a crasher.
+            echo "result=infra" >> "$GITHUB_OUTPUT"
+          elif [ -d findings ] && [ -n "$(ls -A findings 2>/dev/null)" ]; then
+            echo "result=crasher" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=infra" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$rc"
 
       - name: Archive crashing seed inputs
-        if: failure() && steps.fuzz.outcome == 'failure'
+        if: failure() && steps.fuzz.outcome == 'failure' && steps.fuzz.outputs.result == 'crasher'
         uses: actions/upload-artifact@v7
         with:
           name: crashers-rust-${{ github.run_id }}
@@ -130,12 +175,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-      - name: File GitHub issue on crasher discovery
-        if: failure()
+      - name: File or update GitHub issue on crasher discovery
+        if: failure() && steps.fuzz.outcome == 'failure' && steps.fuzz.outputs.result == 'crasher'
         uses: actions/github-script@v9
         with:
           script: |
-            const title = `🐛 Nightly fuzz crasher: Rust address-fuzzer (run #${{ github.run_id }})`;
+            const runUrl = `${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`;
+            const titlePrefix = '🐛 Nightly fuzz crasher: Rust address-fuzzer';
             const body = [
               '## Nightly Fuzzing Failure',
               '',
@@ -144,7 +190,7 @@ jobs:
               `| Field | Value |`,
               `|-------|-------|`,
               `| **Target** | \`rust-address-fuzzer\` |`,
-              `| **Workflow run** | [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |`,
+              `| **Workflow run** | [${{ github.run_id }}](${runUrl}) |`,
               `| **Branch/ref** | \`${{ github.ref_name }}\` |`,
               `| **Triggered by** | ${{ github.event_name }} |`,
               '',
@@ -165,10 +211,28 @@ jobs:
               '- [ ] Fix the underlying bug and open a PR referencing this issue.',
             ].join('\n');
 
-            await github.rest.issues.create({
+            const { data: openIssues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title,
-              body,
-              labels: ['bug', 'fuzzing', 'ci'],
+              state: 'open',
+              labels: 'fuzzing,ci',
+              per_page: 100,
             });
+            const existing = openIssues.find((i) => i.title.startsWith(titlePrefix));
+
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: `Another nightly run reproduced this crasher: [run #${{ github.run_id }}](${runUrl})`,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: `${titlePrefix} (run #${{ github.run_id }})`,
+                body,
+                labels: ['bug', 'fuzzing', 'ci'],
+              });
+            }

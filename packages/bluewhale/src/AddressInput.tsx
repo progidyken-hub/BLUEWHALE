@@ -54,6 +54,15 @@ interface CopyState {
   routingId: boolean;
 }
 
+/**
+ * Bidirectional isolation for raw StrKey addresses and numeric routing IDs so
+ * they always read left-to-right even inside RTL containers.
+ */
+const BIDI_ISOLATE_STYLE: CSSProperties = {
+  direction: 'ltr',
+  unicodeBidi: 'isolate',
+};
+
 function CopyButton({
   value,
   label,
@@ -102,7 +111,7 @@ function CopyButton({
       aria-label={`Copy ${copiedKey === 'account' ? 'base account' : 'routing ID'}`}
       className="bw-copy-button"
       style={{
-        marginLeft: '0.5rem',
+        marginInlineStart: '0.5rem',
         padding: '0.2rem 0.5rem',
         fontSize: '0.75rem',
         border: '1px solid var(--bw-border, #cbd5e1)',
@@ -196,7 +205,8 @@ function RoutingSummary({
         <span style={{ fontWeight: 500, minWidth: '7rem', color: '#64748b' }}>Base account:</span>
         <span
           className="bw-routing-summary__value"
-          style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          dir="ltr"
+          style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...BIDI_ISOLATE_STYLE }}
           title={displayAccount}
         >
           {displayAccount}
@@ -222,7 +232,8 @@ function RoutingSummary({
           <span style={{ fontWeight: 500, minWidth: '7rem', color: '#64748b' }}>Routing ID:</span>
           <span
             className="bw-routing-summary__value"
-            style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            dir="ltr"
+            style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...BIDI_ISOLATE_STYLE }}
             title={routingId}
           >
             {routingId}
@@ -276,91 +287,94 @@ export const AddressInput: React.FC<AddressInputProps> = ({
       list.push(messages.contractAddressWarning);
     }
     if (type === 'M' && memo) {
-      list.push(messages.muxedAddressMemoWarning);
+      list.push(messages.memoWarning);
     }
     return list;
   }, [type, memo, messages]);
 
-  const routingResult = useMemo<RoutingResult>(() => {
-    const isValid = address.length > 0 && type !== 'C' && type !== 'UNKNOWN';
-    return {
-      destinationBaseAccount: isValid ? address : null,
-      routingId: isValid && memo ? memo : null,
+  const isValid = useMemo(() => {
+    if (!address) return false;
+    if (type === 'C') return false;
+    return true;
+  }, [address, type]);
+
+  useEffect(() => {
+    onValidationChange?.(isValid, {
+      destinationBaseAccount: type === 'M' ? null : address || null,
+      routingId: type === 'M' ? null : memo || null,
       warnings,
       isValid,
-    };
-  }, [address, type, memo, warnings]);
-
-  // Fire onValidationChange whenever the result changes
-  useEffect(() => {
-    if (address === '') return; // don't fire before any input
-    onValidationChange?.(routingResult.isValid, routingResult);
-  }, [address, routingResult, onValidationChange]);
-
-  const rootClass = ['bw-address-input', className].filter(Boolean).join(' ');
+    });
+  }, [isValid, address, memo, type, warnings, onValidationChange]);
 
   return (
     <div
-      className={rootClass}
-      style={{ maxWidth: '32rem', margin: '0 auto', fontFamily: 'sans-serif', ...style }}
+      className={className}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.5rem',
+        ...style,
+      }}
     >
-      {/* High-contrast :focus-visible ring for keyboard and screen-reader users. */}
-      <style data-bw-focus-ring="">{FOCUS_RING_CSS}</style>
-
-      {/* Address field */}
+      <style>{FOCUS_RING_CSS}</style>
       <div
-        className="bw-address-input__field-wrap"
-        style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+        className="bw-address-input__field"
+        style={{
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+        }}
       >
-        {type !== 'UNKNOWN' && (
-          <div
-            className="bw-address-input__badge"
-            style={{ position: 'absolute', left: '0.5rem' }}
-          >
-            <TypeBadge type={type} />
-          </div>
-        )}
+        <div
+          className="bw-address-input__badge"
+          style={{
+            position: 'absolute',
+            insetInlineStart: '0.5rem',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            pointerEvents: 'none',
+          }}
+        >
+          <TypeBadge type={type} />
+        </div>
         <input
           type="text"
-          placeholder="Paste Stellar address (G..., M..., C...)"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          aria-label="Stellar address"
-          className="bw-address-input__input"
+          placeholder={messages.placeholder}
+          aria-label={messages.addressLabel}
+          dir="ltr"
+          className="bw-address-input"
           style={{
             width: '100%',
-            padding: `0.75rem 0.75rem 0.75rem ${type !== 'UNKNOWN' ? '3rem' : '0.75rem'}`,
-            border: `1px solid ${type === 'C' ? '#f87171' : 'var(--bw-border, #cbd5e1)'}`,
+            padding: '0.75rem 0.75rem 0.75rem 3rem',
+            paddingInlineStart: '3rem',
+            paddingInlineEnd: '0.75rem',
+            fontSize: '0.875rem',
+            fontFamily: 'monospace',
+            border: '1px solid var(--bw-border, #cbd5e1)',
+            borderRadius: '0.375rem',
             backgroundColor: 'var(--bw-bg, #ffffff)',
-            color: 'var(--bw-text, #1e293b)',
-            borderRadius: '0.5rem',
-            fontSize: '1rem',
-            boxSizing: 'border-box',
-            // No `outline: none` here: the visible focus ring comes from FOCUS_RING_CSS.
-            transition: 'padding 0.2s ease, border-color 0.2s ease',
+            color: 'var(--bw-text, #0f172a)',
+            outline: 'none',
+            ...BIDI_ISOLATE_STYLE,
           }}
         />
       </div>
 
-      {/* Memo field (G-address only) */}
-      <MemoField isVisible={showMemo && !!address} value={memo} onChange={setMemo} />
+      {showMemo && (
+        <MemoField
+          value={memo}
+          onChange={setMemo}
+          label={messages.memoLabel}
+          placeholder={messages.memoPlaceholder}
+        />
+      )}
 
-      {/* Keep feedback in a reserved slot so it does not move later fields. */}
-      <div
-        className="bw-address-input__feedback"
-        aria-hidden={warnings.length === 0}
-        style={{
-          minHeight: '6rem',
-          opacity: warnings.length > 0 ? 1 : 0,
-          transform: warnings.length > 0 ? 'translateY(0)' : 'translateY(-0.25rem)',
-          transition: 'opacity 0.18s ease, transform 0.18s ease',
-        }}
-      >
-        <WarningList warnings={warnings} />
-      </div>
+      {warnings.length > 0 && <WarningList warnings={warnings} />}
 
-      {/* Routing summary with optional copy buttons */}
-      {type !== 'C' && address && (
+      {address && (
         <RoutingSummary
           type={type}
           address={address}
@@ -371,3 +385,5 @@ export const AddressInput: React.FC<AddressInputProps> = ({
     </div>
   );
 };
+
+export default AddressInput;
