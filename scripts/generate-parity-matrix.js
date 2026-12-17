@@ -11,6 +11,7 @@
  * Usage:
  *   node scripts/generate-parity-matrix.js          # write to doc
  *   node scripts/generate-parity-matrix.js --print  # print to stdout only
+ *   node scripts/generate-parity-matrix.js --check  # exit non-zero if doc is stale
  */
 
 "use strict";
@@ -252,202 +253,272 @@ const FEATURES = [
         symbols: ["func ExtractFromURI(", "func ParseURI("],
       },
       dart: {
-        files: ["packages/core-dart/lib/src"],
-        symbols: ["extractFromUri", "extractRoutingFromUri"],
+        files: ["packages/core-dart/lib/src/routing/uri.dart"],
+        symbols: ["extractFromURI", "extractRoutingFromURI"],
+      },
+    },
+  },
+  {
+    name: "XDR extraction",
+    description: "Decode XDR-encoded memo / routing payloads",
+    checks: {
+      ts: {
+        files: ["packages/core-ts/src/xdr"],
+        symbols: ["xdr", "extractXdr", "decodeXdr"],
+        directory: true,
+      },
+      go: {
+        files: ["packages/core-go/xdr"],
+        symbols: ["xdr", "ExtractXDR", "DecodeXDR"],
+        directory: true,
+      },
+      dart: {
+        files: ["packages/core-dart/lib/src/xdr"],
+        symbols: ["xdr", "extractXdr", "decodeXdr"],
+        directory: true,
+      },
+    },
+  },
+  {
+    name: "SEP-0029 caching",
+    description: "Cache memo-requirement lookups to avoid repeated network calls",
+    checks: {
+      ts: {
+        files: ["packages/core-ts/src/sep0029"],
+        symbols: ["sep0029", "cache", "MemoRequirementCache"],
+        directory: true,
+      },
+      go: {
+        files: ["packages/core-go/sep0029"],
+        symbols: ["sep0029", "Cache", "MemoRequirementCache"],
+        directory: true,
+      },
+      dart: {
+        files: ["packages/core-dart/lib/src/sep0029"],
+        symbols: ["sep0029", "cache", "MemoRequirementCache"],
+        directory: true,
+      },
+    },
+  },
+  {
+    name: "Batch routing",
+    description: "Resolve routing for many addresses in a single call",
+    checks: {
+      ts: {
+        files: ["packages/core-ts/src/batch"],
+        symbols: ["batch", "extractRoutingBatch", "BatchRouting"],
+        directory: true,
+      },
+      go: {
+        files: ["packages/core-go/batch"],
+        symbols: ["batch", "ExtractRoutingBatch", "BatchRouting"],
+        directory: true,
+      },
+      dart: {
+        files: ["packages/core-dart/lib/src/batch"],
+        symbols: ["batch", "extractRoutingBatch", "BatchRouting"],
+        directory: true,
+      },
+    },
+  },
+  {
+    name: "Secret-seed detection",
+    description: "Detect and reject secret seeds passed as addresses",
+    checks: {
+      ts: {
+        files: ["packages/core-ts/src/address"],
+        symbols: ["isSecretSeed", "SecretSeed", "detectSecretSeed"],
+        directory: true,
+      },
+      go: {
+        files: ["packages/core-go/address"],
+        symbols: ["IsSecretSeed", "SecretSeed", "DetectSecretSeed"],
+        directory: true,
+      },
+      dart: {
+        files: ["packages/core-dart/lib/src/address"],
+        symbols: ["isSecretSeed", "SecretSeed", "detectSecretSeed"],
+        directory: true,
+      },
+    },
+  },
+  {
+    name: "CLI entrypoint",
+    description: "Command-line interface for routing extraction",
+    checks: {
+      ts: {
+        files: ["packages/core-ts/src/cli"],
+        symbols: ["cli", "main", "runCli"],
+        directory: true,
+      },
+      go: {
+        files: ["packages/core-go/cmd"],
+        symbols: ["main", "cli"],
+        directory: true,
+      },
+      dart: {
+        files: ["packages/core-dart/bin"],
+        symbols: ["main", "cli"],
         directory: true,
       },
     },
   },
 ];
 
+// ─── SDK identifiers ─────────────────────────────────────────────────────────
+const SDKS = [
+  { id: "ts", label: "core-ts" },
+  { id: "go", label: "core-go" },
+  { id: "dart", label: "core-dart" },
+];
+
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-/**
- * Returns true if any file in `filePaths` exists and contains at least one
- * of the given symbol strings.
- */
-function checkSymbols(filePaths, symbols, isDirectory) {
-  const absolutePaths = filePaths.map((f) => path.join(ROOT, f));
-
-  if (isDirectory) {
-    // For directory checks we search all files recursively
-    for (const dir of absolutePaths) {
-      if (!fs.existsSync(dir)) continue;
-      if (searchDirectory(dir, symbols)) return true;
-    }
-    return false;
-  }
-
-  for (const absPath of absolutePaths) {
-    if (!fs.existsSync(absPath)) continue;
-    const content = fs.readFileSync(absPath, "utf8");
-    if (symbols.some((sym) => content.includes(sym))) return true;
-  }
-  return false;
-}
-
-function searchDirectory(dir, symbols) {
-  let entries;
+function readFileSafe(filePath) {
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return false;
+    return fs.readFileSync(filePath, "utf8");
+  } catch (_err) {
+    return null;
   }
-  for (const entry of entries) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (searchDirectory(full, symbols)) return true;
-    } else if (entry.isFile()) {
-      try {
-        const content = fs.readFileSync(full, "utf8");
-        if (symbols.some((sym) => content.includes(sym))) return true;
-      } catch {
-        // ignore unreadable files
-      }
+}
+
+function collectFiles(entry) {
+  const results = [];
+  for (const rel of entry.files) {
+    const abs = path.join(ROOT, rel);
+    let stat;
+    try {
+      stat = fs.statSync(abs);
+    } catch (_err) {
+      continue;
+    }
+    if (stat.isDirectory()) {
+      const walk = (dir) => {
+        for (const name of fs.readdirSync(dir)) {
+          const child = path.join(dir, name);
+          const childStat = fs.statSync(child);
+          if (childStat.isDirectory()) {
+            walk(child);
+          } else {
+            results.push(child);
+          }
+        }
+      };
+      walk(abs);
+    } else {
+      results.push(abs);
     }
   }
-  return false;
+  return results;
 }
 
-const YES = "✅";
-const NO = "❌";
+function hasSymbol(entry) {
+  const files = collectFiles(entry);
+  if (files.length === 0) return false;
+  const contents = files
+    .map((f) => readFileSafe(f))
+    .filter((c) => c !== null)
+    .join("\n");
+  if (!contents) return false;
+  return entry.symbols.some((sym) => contents.includes(sym));
+}
 
-// ─── build matrix ────────────────────────────────────────────────────────────
+function checkFeature(feature, sdkId) {
+  const entry = feature.checks[sdkId];
+  if (!entry) return false;
+  return hasSymbol(entry);
+}
 
-function buildMatrix() {
-  const rows = [];
+// ─── matrix rendering ────────────────────────────────────────────────────────
 
-  for (const feature of FEATURES) {
-    const tsOk = checkSymbols(
-      feature.checks.ts.files,
-      feature.checks.ts.symbols,
-      feature.checks.ts.directory
+function renderMatrix() {
+  const header = `| Feature | ${SDKS.map((s) => s.label).join(" | ")} |`;
+  const separator = `| --- | ${SDKS.map(() => ":---:").join(" | ")} |`;
+  const rows = FEATURES.map((feature) => {
+    const cells = SDKS.map((sdk) =>
+      checkFeature(feature, sdk.id) ? "✅" : "❌"
     );
-    const goOk = checkSymbols(
-      feature.checks.go.files,
-      feature.checks.go.symbols,
-      feature.checks.go.directory
-    );
-    const dartOk = checkSymbols(
-      feature.checks.dart.files,
-      feature.checks.dart.symbols,
-      feature.checks.dart.directory
-    );
+    return `| ${feature.name} | ${cells.join(" | ")} |`;
+  });
+  return [header, separator, ...rows].join("\n");
+}
 
-    rows.push({
-      name: feature.name,
-      description: feature.description,
-      ts: tsOk,
-      go: goOk,
-      dart: dartOk,
-    });
+function buildDocContent(matrix) {
+  return `${BEGIN_MARKER}\n${matrix}\n${END_MARKER}`;
+}
+
+function extractCommittedMatrix(docContent) {
+  const beginIdx = docContent.indexOf(BEGIN_MARKER);
+  const endIdx = docContent.indexOf(END_MARKER);
+  if (beginIdx === -1 || endIdx === -1 || endIdx < beginIdx) {
+    return null;
+  }
+  return docContent.slice(beginIdx + BEGIN_MARKER.length, endIdx).trim();
+}
+
+// ─── main ────────────────────────────────────────────────────────────────────
+
+function main() {
+  const args = process.argv.slice(2);
+  const printOnly = args.includes("--print");
+  const checkMode = args.includes("--check");
+
+  const matrix = renderMatrix();
+
+  if (printOnly) {
+    process.stdout.write(matrix + "\n");
+    return;
   }
 
-  return rows;
-}
+  const docContent = readFileSafe(DESIGN_PRINCIPLES_DOC);
 
-// ─── render table ────────────────────────────────────────────────────────────
-
-function renderTable(rows) {
-  const lines = [];
-  lines.push(`<!-- Generated by scripts/generate-parity-matrix.js — do not edit manually -->`);
-  lines.push(`<!-- Last generated: ${new Date().toISOString().slice(0, 10)} -->`);
-  lines.push("");
-  lines.push("### Cross-Platform Feature Parity");
-  lines.push("");
-  lines.push("The table below is auto-generated by `scripts/generate-parity-matrix.js`.");
-  lines.push("Run `node scripts/generate-parity-matrix.js` to refresh it after adding a feature.");
-  lines.push("");
-  lines.push("| Feature | Description | TypeScript | Go | Dart/Flutter |");
-  lines.push("| ------- | ----------- | :--------: | :-: | :----------: |");
-
-  for (const row of rows) {
-    const ts = row.ts ? YES : NO;
-    const go = row.go ? YES : NO;
-    const dart = row.dart ? YES : NO;
-    lines.push(`| ${row.name} | ${row.description} | ${ts} | ${go} | ${dart} |`);
+  if (checkMode) {
+    if (docContent === null) {
+      console.error(
+        `Parity matrix check failed: ${path.relative(ROOT, DESIGN_PRINCIPLES_DOC)} not found.`
+      );
+      process.exit(1);
+    }
+    const committed = extractCommittedMatrix(docContent);
+    if (committed === null) {
+      console.error(
+        "Parity matrix check failed: sentinel markers not found in design-principles.mdx."
+      );
+      process.exit(1);
+    }
+    if (committed !== matrix) {
+      console.error(
+        "Parity matrix is out of date. Run `node scripts/generate-parity-matrix.js` to regenerate."
+      );
+      process.exit(1);
+    }
+    console.log("Parity matrix is up to date.");
+    return;
   }
 
-  lines.push("");
-
-  // Summary counts
-  const tsCount = rows.filter((r) => r.ts).length;
-  const goCount = rows.filter((r) => r.go).length;
-  const dartCount = rows.filter((r) => r.dart).length;
-  const total = rows.length;
-
-  lines.push(
-    `> **Parity summary:** TypeScript ${tsCount}/${total} · Go ${goCount}/${total} · Dart/Flutter ${dartCount}/${total}`
-  );
-  lines.push("");
-
-  return lines.join("\n");
-}
-
-// ─── embed in doc ────────────────────────────────────────────────────────────
-
-function embedInDoc(tableMarkdown, checkOnly = false) {
-  if (!fs.existsSync(DESIGN_PRINCIPLES_DOC)) {
-    console.error(`Target doc not found: ${DESIGN_PRINCIPLES_DOC}`);
+  if (docContent === null) {
+    console.error(
+      `Cannot update parity matrix: ${path.relative(ROOT, DESIGN_PRINCIPLES_DOC)} not found.`
+    );
     process.exit(1);
   }
 
-  const original = fs.readFileSync(DESIGN_PRINCIPLES_DOC, "utf8");
-  const block = `${BEGIN_MARKER}\n${tableMarkdown}${END_MARKER}`;
-
-  let updated;
-  if (original.includes(BEGIN_MARKER)) {
-    // Replace existing block
-    const startIdx = original.indexOf(BEGIN_MARKER);
-    const endIdx = original.indexOf(END_MARKER);
-    if (endIdx === -1) {
-      console.error("Found BEGIN_MARKER but not END_MARKER — manual fix needed.");
-      process.exit(1);
-    }
-    updated =
-      original.slice(0, startIdx) +
-      block +
-      original.slice(endIdx + END_MARKER.length);
-  } else {
-    // Append at end
-    updated = original.trimEnd() + "\n\n" + block + "\n";
+  const beginIdx = docContent.indexOf(BEGIN_MARKER);
+  const endIdx = docContent.indexOf(END_MARKER);
+  if (beginIdx === -1 || endIdx === -1 || endIdx < beginIdx) {
+    console.error(
+      "Cannot update parity matrix: sentinel markers not found in design-principles.mdx."
+    );
+    process.exit(1);
   }
 
-  if (checkOnly) {
-    if (updated !== original) {
-      console.error(`Parity matrix in ${path.relative(ROOT, DESIGN_PRINCIPLES_DOC)} is out of sync. Run: node scripts/generate-parity-matrix.js`);
-      process.exit(1);
-    }
-    console.log("Parity matrix is in sync.");
-    return;
-  }
+  const updated =
+    docContent.slice(0, beginIdx) +
+    buildDocContent(matrix) +
+    docContent.slice(endIdx + END_MARKER.length);
 
   fs.writeFileSync(DESIGN_PRINCIPLES_DOC, updated, "utf8");
-  console.log(`✅ Parity matrix embedded in ${path.relative(ROOT, DESIGN_PRINCIPLES_DOC)}`);
+  console.log("Parity matrix updated in design-principles.mdx.");
 }
 
-// ─── main ─────────────────────────────────────────────────────────────────────
-
-(function main() {
-  const printOnly = process.argv.includes("--print");
-
-  const rows = buildMatrix();
-  const tableMarkdown = renderTable(rows);
-
-  if (printOnly) {
-    process.stdout.write(tableMarkdown + "\n");
-    return;
-  }
-
-  const checkOnly = process.argv.includes("--check");
-  embedInDoc(tableMarkdown, checkOnly);
-
-  // Print a quick summary to stdout for CI logs
-  const tsCount = rows.filter((r) => r.ts).length;
-  const goCount = rows.filter((r) => r.go).length;
-  const dartCount = rows.filter((r) => r.dart).length;
-  const total = rows.length;
-  console.log(
-    `Parity summary: TypeScript ${tsCount}/${total} · Go ${goCount}/${total} · Dart/Flutter ${dartCount}/${total}`
-  );
-})();
+main();

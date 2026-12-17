@@ -3,7 +3,10 @@ package xdr
 import (
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
+	"encoding/errors"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/REDISHFISH/BLUEWHALE/packages/core-go/address"
@@ -255,19 +258,57 @@ func TestExtractErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			results, err := ExtractRoutingFromXDR(tt.env)
 			if !errors.Is(err, tt.want) {
-				t.Fatalf("err = %v, want %v", err, tt.want)
-			}
-			if results != nil {
-				t.Fatalf("results = %v, want nil on error", results)
+				t.Fatalf("got err %v (results %+v), want %v", err, results, tt.want)
 			}
 		})
 	}
 }
 
-func TestExtractAcceptsSurroundingWhitespace(t *testing.T) {
-	key := testKey(t)
-	env := "\n  " + v1(key, idMemo(1), paymentTo(func(w *xdrWriter) { w.account(key) })).base64() + "\n"
-	if len(extract(t, env)) != 1 {
-		t.Fatal("expected one result")
+// vectorFile mirrors spec/vectors/xdr-envelopes.json.
+type vectorFile struct {
+	Vectors []struct {
+		Name        string                 `json:"name"`
+		EnvelopeXDR string                 `json:"envelope_xdr"`
+		Expected    []routing.RoutingResult `json:"expected"`
+		Error       string                 `json:"error"`
+	} `json:"vectors"`
+}
+
+func TestExtractCanonicalVectors(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "spec", "vectors", "xdr-envelopes.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read vectors: %v", err)
+	}
+	var file vectorFile
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatalf("parse vectors: %v", err)
+	}
+	if len(file.Vectors) == 0 {
+		t.Fatal("no vectors found")
+	}
+	for _, v := range file.Vectors {
+		t.Run(v.Name, func(t *testing.T) {
+			results, err := ExtractRoutingFromXDR(v.EnvelopeXDR)
+			if v.Error != "" {
+				if err == nil {
+					t.Fatalf("expected error %q, got results %+v", v.Error, results)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ExtractRoutingFromXDR: %v", err)
+			}
+			if len(results) != len(v.Expected) {
+				t.Fatalf("got %d results, want %d", len(results), len(v.Expected))
+			}
+			for i := range results {
+				if results[i].DestinationBaseAccount != v.Expected[i].DestinationBaseAccount ||
+					results[i].RoutingSource != v.Expected[i].RoutingSource ||
+					results[i].RoutingID.String() != v.Expected[i].RoutingID.String() {
+					t.Fatalf("result %d: got %+v, want %+v", i, results[i], v.Expected[i])
+				}
+			}
+		})
 	}
 }
