@@ -45,5 +45,57 @@
       "routingId": "12345"
     },
     "warnings": []
+  },
+  {
+    "description": "MEMO_ID of \"0\" is a valid routing ID and MUST be preserved as routingId: \"0\" (not null)",
+    "input": {
+      "amount": "100",
+      "asset": "XLM",
+      "memo": "0"
+    },
+    "expected": {
+      "routingId": "0",
+      "routingSource": "memo"
+    },
+    "warnings": []
+  },
+  {
+    "description": "muxedId of 0 is a distinct valid routing ID and MUST be preserved as routingId: \"0\" (not null)",
+    "input": {
+      "amount": "100",
+      "asset": "XLM",
+      "muxedId": 0
+    },
+    "expected": {
+      "routingId": "0",
+      "routingSource": "muxed"
+    },
+    "warnings": []
+  },
+  {
+    "description": "muxedId above IEEE 754 2^53 - 1 precision boundary is serialized as an exact uint64 decimal string",
+    "input": {
+      "amount": "100",
+      "asset": "XLM",
+      "muxedId": "9007199254740993"
+    },
+    "expected": {
+      "routingId": "9007199254740993",
+      "routingSource": "muxed"
+    },
+    "warnings": []
+  },
+  {
+    "description": "muxedId at uint64 max (2^64 - 1) is serialized as an exact decimal string",
+    "input": {
+      "amount": "100",
+      "asset": "XLM",
+      "muxedId": "18446744073709551615"
+    },
+    "expected": {
+      "routingId": "18446744073709551615",
+      "routingSource": "muxed"
+    },
+    "warnings": []
   }
 ]
