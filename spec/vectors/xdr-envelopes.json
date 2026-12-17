@@ -1,0 +1,155 @@
+{
+  "$schema": "../schema.json",
+  "version": "1.0.0",
+  "description": "Canonical XDR TransactionEnvelope test vectors for xdr.ExtractRoutingFromXDR across Go, TypeScript, and Dart SDKs.",
+  "vectors": [
+    {
+      "name": "v0-payment",
+      "description": "TransactionV0 with a single native payment operation.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "v1-payment-g-destination",
+      "description": "TransactionV1 payment to a G-address destination.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "v1-payment-m-destination",
+      "description": "TransactionV1 payment to a muxed M-address destination (discriminant 0x100).",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "v1-payment-c-destination",
+      "description": "TransactionV1 payment to a contract C-address destination.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "v1-path-payment-strict-receive",
+      "description": "TransactionV1 strict-receive path payment.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "v1-path-payment-strict-send",
+      "description": "TransactionV1 strict-send path payment.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "v1-create-account",
+      "description": "TransactionV1 createAccount operation.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "fee-bump-wrapping-v1-payment",
+      "description": "FeeBumpTransaction wrapping a TransactionV1 payment.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "multi-op-change-trust-and-payment",
+      "description": "Multi-operation envelope with ChangeTrust (skipped) and Payment.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "operation-source-override-c-sender",
+      "description": "Payment operation with an operation-level source override using a C-address sender.",
+      "envelope_xdr": "AAAAAgAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": [
+        {
+          "source": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "destination": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+          "asset": "native",
+          "amount": "10000000"
+        }
+      ]
+    },
+    {
+      "name": "negative-invalid-base64",
+      "description": "Invalid base64 payload must fail decoding.",
+      "envelope_xdr": "!!!not-valid-base64!!!",
+      "expected": []
+    },
+    {
+      "name": "negative-truncated-buffer",
+      "description": "Truncated XDR buffer must fail decoding.",
+      "envelope_xdr": "AAAAAgAAAABg",
+      "expected": []
+    },
+    {
+      "name": "negative-unsupported-discriminant",
+      "description": "Unsupported envelope discriminant must fail decoding.",
+      "envelope_xdr": "AAAAAwAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": []
+    }
+  ]
+}
