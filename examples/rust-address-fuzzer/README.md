@@ -80,6 +80,17 @@ When a panic or correctness violation is detected, the reproducer is written to 
 cargo run --release -- --random 1 --seed <REPORTED_SEED>
 ```
 
+## Replaying fuzz findings across SDKs
+
+Use the replay helper to minimize and verify a crasher or divergence across `core-ts`, `core-go`, `core-dart`, and `prism-core`:
+
+```bash
+node scripts/replay-fuzz-findings.mjs examples/rust-address-fuzzer/findings
+node scripts/replay-fuzz-findings.mjs packages/core-go/testdata/fuzz --emit-vectors spec/vectors/candidates.json
+```
+
+The script ingests Go `testdata/fuzz` seed files and Rust `findings/*.json` files, deduplicates identical failure signatures, optionally emits candidate JSON entries formatted for `spec/vectors/`, and exits non-zero if any SDK panics or diverges from the others.
+
 ## CI
 
 Two workflows cover this crate:

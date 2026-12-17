@@ -1,23 +1,87 @@
 package listener
 
 import (
+	"log"
+
 	"github.com/REDISHFISH/BLUEWHALE/packages/core-go/routing"
 	"github.com/stellar/go/protocols/horizon/operations"
 )
 
-// ExtractRouting handles the conversion from a Horizon Payment operation to a RoutingResult.
-// This is the core demonstration of the @redishfish/bluewhale-core in a backend context.
+// ExtractRouting extracts routing information from a Horizon payment operation.
 func ExtractRouting(payment operations.Payment) routing.RoutingResult {
-	// 1. Construct the RoutingInput from the raw transaction data.
-	// We extract the destination address, memo type, and memo value directly from Horizon's payload.
-	input := routing.RoutingInput{
-		Destination: payment.To,
-		MemoType:    payment.Transaction.MemoType,
-		MemoValue:   payment.Transaction.Memo,
+	memoType := "none"
+	memo := ""
+	if payment.Transaction != nil {
+		memoType = payment.Transaction.MemoType
+		memo = payment.Transaction.Memo
+	} else {
+		log.Printf("warning: payment transaction is nil; falling back to memoType=none")
 	}
 
-	// 2. Call the library's core function.
-	// This performs the normalization, muxed-id extraction, and memo reconciliation
-	// defined in the cross-language spec (vectors.json).
-	return routing.ExtractRouting(input)
+	return routing.Extract(routing.RoutingInput{
+		Destination:   payment.To,
+		SourceAccount: payment.From,
+		MemoType:      memoType,
+		Memo:          memo,
+	})
+}
+
+// ExtractRoutingFromPathPaymentStrictReceive extracts routing information from a
+// Horizon path payment strict receive operation.
+func ExtractRoutingFromPathPaymentStrictReceive(op operations.PathPaymentStrictReceive) routing.RoutingResult {
+	memoType := "none"
+	memo := ""
+	if op.Transaction != nil {
+		memoType = op.Transaction.MemoType
+		memo = op.Transaction.Memo
+	} else {
+		log.Printf("warning: path payment transaction is nil; falling back to memoType=none")
+	}
+
+	return routing.Extract(routing.RoutingInput{
+		Destination:   op.To,
+		SourceAccount: op.From,
+		MemoType:      memoType,
+		Memo:          memo,
+	})
+}
+
+// ExtractRoutingFromPathPaymentStrictSend extracts routing information from a
+// Horizon path payment strict send operation.
+func ExtractRoutingFromPathPaymentStrictSend(op operations.PathPaymentStrictSend) routing.RoutingResult {
+	memoType := "none"
+	memo := ""
+	if op.Transaction != nil {
+		memoType = op.Transaction.MemoType
+		memo = op.Transaction.Memo
+	} else {
+		log.Printf("warning: path payment transaction is nil; falling back to memoType=none")
+	}
+
+	return routing.Extract(routing.RoutingInput{
+		Destination:   op.To,
+		SourceAccount: op.From,
+		MemoType:      memoType,
+		Memo:          memo,
+	})
+}
+
+// ExtractRoutingFromCreateAccount extracts routing information from a Horizon
+// create account operation.
+func ExtractRoutingFromCreateAccount(op operations.CreateAccount) routing.RoutingResult {
+	memoType := "none"
+	memo := ""
+	if op.Transaction != nil {
+		memoType = op.Transaction.MemoType
+		memo = op.Transaction.Memo
+	} else {
+		log.Printf("warning: create account transaction is nil; falling back to memoType=none")
+	}
+
+	return routing.Extract(routing.RoutingInput{
+		Destination:   op.Account,
+		SourceAccount: op.Funder,
+		MemoType:      memoType,
+		Memo:          memo,
+	})
 }

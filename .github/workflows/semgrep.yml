@@ -22,6 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Run Semgrep rule tests
+        run: |
+          semgrep --test .semgrep.yml
+
       - name: Run Semgrep with OWASP ruleset
         run: |
           semgrep scan \
