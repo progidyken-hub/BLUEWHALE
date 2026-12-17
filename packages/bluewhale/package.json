@@ -30,7 +30,6 @@
     "size": "size-limit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "ladle": "ladle serve",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test-storybook": "test-storybook"
@@ -42,7 +41,6 @@
     "react": ">=17.0.0"
   },
   "devDependencies": {
-    "@ladle/react": "5.1.1",
     "@size-limit/preset-small-lib": "14.3.0",
     "@storybook/addon-a11y": "^8.5.0",
     "@storybook/addon-essentials": "^8.5.0",

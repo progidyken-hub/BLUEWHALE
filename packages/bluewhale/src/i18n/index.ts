@@ -1,36 +1,148 @@
-export type AddressInputLocale = 'en' | 'es' | 'fr' | 'zh' | 'ru';
+export type SupportedLocale = 'en' | 'es' | 'fr' | 'zh' | 'ru';
 
 export interface AddressInputTranslations {
   contractAddressWarning: string;
   muxedAddressMemoWarning: string;
+  inputPlaceholder: string;
+  inputAriaLabel: string;
+  memoLabel: string;
+  memoHint: string;
+  memoTypeNone: string;
+  memoTypeText: string;
+  memoTypeId: string;
+  memoTypeHash: string;
+  copyLabel: string;
+  copiedLabel: string;
+  copyFailedLabel: string;
+  routingBaseAccount: string;
+  routingRoutingId: string;
+  routingMemo: string;
+  typeBadgeTooltip: string;
+  errorInvalidAddress: string;
+  errorRequired: string;
+  errorInvalidMemo: string;
 }
 
-export const ADDRESS_INPUT_TRANSLATIONS: Record<AddressInputLocale, AddressInputTranslations> = {
+const translations: Record<SupportedLocale, AddressInputTranslations> = {
   en: {
-    contractAddressWarning: 'Contract addresses cannot be used for standard payments.',
-    muxedAddressMemoWarning: 'Memo is ignored when using an M-address (routing ID is encoded in the address).',
+    contractAddressWarning: 'This is a contract address. Sending to it may not be supported by all wallets.',
+    muxedAddressMemoWarning: 'This is a muxed address. The memo field is ignored for muxed addresses.',
+    inputPlaceholder: 'Paste Stellar address',
+    inputAriaLabel: 'Stellar address input',
+    memoLabel: 'Memo (Optional)',
+    memoHint: 'Add a memo to identify this transaction',
+    memoTypeNone: 'None',
+    memoTypeText: 'Text',
+    memoTypeId: 'ID',
+    memoTypeHash: 'Hash',
+    copyLabel: 'Copy',
+    copiedLabel: '✓ Copied!',
+    copyFailedLabel: 'Copy failed',
+    routingBaseAccount: 'Base account:',
+    routingRoutingId: 'Routing ID:',
+    routingMemo: 'Memo:',
+    typeBadgeTooltip: 'Address type',
+    errorInvalidAddress: 'Invalid Stellar address',
+    errorRequired: 'Address is required',
+    errorInvalidMemo: 'Invalid memo value',
   },
   es: {
-    contractAddressWarning: 'Las direcciones de contrato no se pueden usar para pagos estándar.',
-    muxedAddressMemoWarning: 'El memo se ignora al usar una dirección M (el ID de enrutamiento está codificado en la dirección).',
+    contractAddressWarning: 'Esta es una dirección de contrato. Es posible que no todas las billeteras admitan envíos a ella.',
+    muxedAddressMemoWarning: 'Esta es una dirección muxed. El campo de memo se ignora para direcciones muxed.',
+    inputPlaceholder: 'Pega la dirección de Stellar',
+    inputAriaLabel: 'Campo de dirección de Stellar',
+    memoLabel: 'Memo (Opcional)',
+    memoHint: 'Agrega un memo para identificar esta transacción',
+    memoTypeNone: 'Ninguno',
+    memoTypeText: 'Texto',
+    memoTypeId: 'ID',
+    memoTypeHash: 'Hash',
+    copyLabel: 'Copiar',
+    copiedLabel: '✓ ¡Copiado!',
+    copyFailedLabel: 'Error al copiar',
+    routingBaseAccount: 'Cuenta base:',
+    routingRoutingId: 'ID de enrutamiento:',
+    routingMemo: 'Memo:',
+    typeBadgeTooltip: 'Tipo de dirección',
+    errorInvalidAddress: 'Dirección de Stellar no válida',
+    errorRequired: 'La dirección es obligatoria',
+    errorInvalidMemo: 'Valor de memo no válido',
   },
   fr: {
-    contractAddressWarning: 'Les adresses de contrat ne peuvent pas être utilisées pour des paiements standard.',
-    muxedAddressMemoWarning: "Le mémo est ignoré avec une adresse M (l'identifiant de routage est intégré à l'adresse).",
+    contractAddressWarning: "Ceci est une adresse de contrat. L'envoi vers celle-ci peut ne pas être pris en charge par tous les portefeuilles.",
+    muxedAddressMemoWarning: "Ceci est une adresse muxed. Le champ mémo est ignoré pour les adresses muxed.",
+    inputPlaceholder: 'Collez une adresse Stellar',
+    inputAriaLabel: "Champ d'adresse Stellar",
+    memoLabel: 'Mémo (Facultatif)',
+    memoHint: 'Ajoutez un mémo pour identifier cette transaction',
+    memoTypeNone: 'Aucun',
+    memoTypeText: 'Texte',
+    memoTypeId: 'ID',
+    memoTypeHash: 'Hash',
+    copyLabel: 'Copier',
+    copiedLabel: '✓ Copié !',
+    copyFailedLabel: 'Échec de la copie',
+    routingBaseAccount: 'Compte de base :',
+    routingRoutingId: 'ID de routage :',
+    routingMemo: 'Mémo :',
+    typeBadgeTooltip: "Type d'adresse",
+    errorInvalidAddress: 'Adresse Stellar invalide',
+    errorRequired: "L'adresse est requise",
+    errorInvalidMemo: 'Valeur de mémo invalide',
   },
   zh: {
-    contractAddressWarning: '合约地址不能用于标准付款。',
-    muxedAddressMemoWarning: '使用 M 地址时会忽略备注（路由 ID 已编码在地址中）。',
+    contractAddressWarning: '这是一个合约地址。并非所有钱包都支持向该地址发送。',
+    muxedAddressMemoWarning: '这是一个 muxed 地址。muxed 地址会忽略备注字段。',
+    inputPlaceholder: '粘贴 Stellar 地址',
+    inputAriaLabel: 'Stellar 地址输入框',
+    memoLabel: '备注（可选）',
+    memoHint: '添加备注以标识此交易',
+    memoTypeNone: '无',
+    memoTypeText: '文本',
+    memoTypeId: 'ID',
+    memoTypeHash: '哈希',
+    copyLabel: '复制',
+    copiedLabel: '✓ 已复制！',
+    copyFailedLabel: '复制失败',
+    routingBaseAccount: '基础账户：',
+    routingRoutingId: '路由 ID：',
+    routingMemo: '备注：',
+    typeBadgeTooltip: '地址类型',
+    errorInvalidAddress: '无效的 Stellar 地址',
+    errorRequired: '地址为必填项',
+    errorInvalidMemo: '无效的备注值',
   },
   ru: {
-    contractAddressWarning: 'Адреса контрактов нельзя использовать для стандартных платежей.',
-    muxedAddressMemoWarning: 'При использовании M-адреса memo игнорируется (идентификатор маршрутизации закодирован в адресе).',
+    contractAddressWarning: 'Это адрес контракта. Отправка на него может поддерживаться не всеми кошельками.',
+    muxedAddressMemoWarning: 'Это muxed-адрес. Поле memo игнорируется для muxed-адресов.',
+    inputPlaceholder: 'Вставьте адрес Stellar',
+    inputAriaLabel: 'Поле ввода адреса Stellar',
+    memoLabel: 'Memo (необязательно)',
+    memoHint: 'Добавьте memo для идентификации этой транзакции',
+    memoTypeNone: 'Нет',
+    memoTypeText: 'Текст',
+    memoTypeId: 'ID',
+    memoTypeHash: 'Хеш',
+    copyLabel: 'Копировать',
+    copiedLabel: '✓ Скопировано!',
+    copyFailedLabel: 'Не удалось скопировать',
+    routingBaseAccount: 'Базовый аккаунт:',
+    routingRoutingId: 'ID маршрутизации:',
+    routingMemo: 'Memo:',
+    typeBadgeTooltip: 'Тип адреса',
+    errorInvalidAddress: 'Недопустимый адрес Stellar',
+    errorRequired: 'Адрес обязателен',
+    errorInvalidMemo: 'Недопустимое значение memo',
   },
 };
 
-export function getAddressInputTranslations(
-  locale: AddressInputLocale,
-  overrides?: Partial<AddressInputTranslations>,
-): AddressInputTranslations {
-  return { ...ADDRESS_INPUT_TRANSLATIONS[locale], ...overrides };
+function normalizeLocale(locale?: string): SupportedLocale {
+  if (!locale) return 'en';
+  const base = locale.toLowerCase().split(/[-_]/)[0];
+  if (base in translations) return base as SupportedLocale;
+  return 'en';
+}
+
+export function getAddressInputTranslations(locale?: string): AddressInputTranslations {
+  return translations[normalizeLocale(locale)];
 }
