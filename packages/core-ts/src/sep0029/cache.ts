@@ -10,6 +10,7 @@ export interface StellarTomlCacheOptions {
    */
   ttlMs?: number;
   maxEntries?: number;
+  maxBodyBytes?: number;
   /**
    * Honour the response's `Cache-Control` header: `max-age` replaces
    * `ttlMs`, and `no-store` / `no-cache` / `max-age=0` disable caching for
@@ -28,6 +29,8 @@ export interface StellarTomlGetOptions {
 }
 
 interface Entry {
+  controller: AbortController;
+  waiters: number;
   /** The in-flight or settled fetch. Concurrent callers share it. */
   value: Promise<string>;
   /** Epoch ms after which the entry is stale; Infinity while in flight. */
@@ -49,6 +52,9 @@ export class StellarTomlCache {
   private readonly entries = new Map<string, Entry>();
   private readonly ttlMs: number;
   private readonly maxEntries: number;
+  private readonly maxBodyBytes: number;
+  private hits = 0;
+  private misses = 0;
   private readonly respectCacheControl: boolean;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
@@ -61,6 +67,10 @@ export class StellarTomlCache {
     this.maxEntries = options.maxEntries ?? 500;
     if (!Number.isSafeInteger(this.maxEntries) || this.maxEntries < 1) {
       throw new RangeError("maxEntries must be a positive safe integer");
+    }
+    this.maxBodyBytes = options.maxBodyBytes ?? 100 * 1024;
+    if (!Number.isSafeInteger(this.maxBodyBytes) || this.maxBodyBytes < 1) {
+      throw new RangeError("maxBodyBytes must be a positive safe integer");
     }
     this.ttlMs = ttlMs;
     this.respectCacheControl = options.respectCacheControl ?? true;
@@ -78,6 +88,7 @@ export class StellarTomlCache {
    * otherwise from `https://<domain>/.well-known/stellar.toml`.
    */
   get(domain: string, options: StellarTomlGetOptions = {}): Promise<string> {
+    if (options.signal?.aborted) return Promise.reject(options.signal.reason);
     const key = domain.toLowerCase();
     if (!isValidRfc1035Domain(key)) {
       return Promise.reject(new Error(`Invalid stellar.toml home domain: "${domain}"`));
@@ -85,13 +96,16 @@ export class StellarTomlCache {
 
     const cached = this.entries.get(key);
     if (cached && cached.expiresAt > this.now()) {
+      this.hits++;
       this.entries.delete(key);
       this.entries.set(key, cached);
-      return cached.value;
+      return this.wait(key, cached, options.signal);
     }
 
-    const entry: Entry = { value: Promise.resolve(""), expiresAt: Infinity };
-    entry.value = this.load(key, options.signal).then(
+    this.misses++;
+    const controller = new AbortController();
+    const entry: Entry = { controller, waiters: 0, value: Promise.resolve(""), expiresAt: Infinity };
+    entry.value = this.load(key, controller.signal).then(
       ({ text, ttlMs }) => {
         // Only touch the map if this entry was not invalidated meanwhile.
         if (this.entries.get(key) === entry) {
@@ -112,7 +126,48 @@ export class StellarTomlCache {
       if (oldest === undefined) break;
       this.entries.delete(oldest);
     }
-    return entry.value;
+    return this.wait(key, entry, options.signal);
+  }
+
+  getStats(): { hits: number; misses: number; size: number } {
+    return { hits: this.hits, misses: this.misses, size: this.size };
+  }
+
+  pruneExpired(): number {
+    const now = this.now();
+    let removed = 0;
+    for (const [key, entry] of this.entries) {
+      if (entry.expiresAt <= now && this.entries.delete(key)) removed++;
+    }
+    return removed;
+  }
+
+  private wait(key: string, entry: Entry, signal?: AbortSignal): Promise<string> {
+    entry.waiters++;
+    return new Promise((resolve, reject) => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return false;
+        finished = true;
+        entry.waiters--;
+        signal?.removeEventListener("abort", abort);
+        return true;
+      };
+      const abort = () => {
+        if (!finish()) return;
+        if (entry.waiters === 0 && entry.expiresAt === Infinity) {
+          if (this.entries.get(key) === entry) this.entries.delete(key);
+          entry.controller.abort();
+        }
+        reject(signal?.reason);
+      };
+      entry.value.then(
+        (text) => { if (finish()) resolve(text); },
+        (error: unknown) => { if (finish()) reject(error); },
+      );
+      if (signal?.aborted) abort();
+      else signal?.addEventListener("abort", abort, { once: true });
+    });
   }
 
   /** Drops the cached entry for `domain`, or every entry when omitted. */
@@ -128,7 +183,32 @@ export class StellarTomlCache {
         `Failed to fetch stellar.toml from "${domain}": ${response.status} ${response.statusText}`,
       );
     }
-    const text = await response.text();
+    const length = Number(response.headers?.get("content-length"));
+    if (length > this.maxBodyBytes) {
+      await response.body?.cancel();
+      throw new RangeError("stellar.toml exceeds maxBodyBytes");
+    }
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    if (reader) {
+      let bytes = 0;
+      try {
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          bytes += chunk.value.byteLength;
+          if (bytes > this.maxBodyBytes) {
+            await reader.cancel();
+            throw new RangeError("stellar.toml exceeds maxBodyBytes");
+          }
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        text += decoder.decode();
+      } finally {
+        reader.releaseLock();
+      }
+    }
 
     let ttlMs = this.ttlMs;
     if (this.respectCacheControl) {
