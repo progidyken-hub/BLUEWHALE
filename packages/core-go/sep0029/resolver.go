@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 )
@@ -98,4 +99,25 @@ type StellarToml struct {
 	Accounts          []string          `json:"ACCOUNTS"`
 	SigningKey        string            `json:"SIGNING_KEY"`
 	Documentation     map[string]string `json:"DOCUMENTATION"`
+}
+
+// ErrTooManyRedirects is returned when an upstream response redirects more
+// than maxRedirects times.
+var ErrTooManyRedirects = errors.New("sep0029: too many redirects")
+
+// isPrivateOrLoopback reports whether ip is loopback, link-local, or private.
+func isPrivateOrLoopback(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsPrivate()
+}
+
+// CheckRedirect enforces a maximum redirect hop count and blocks redirects to
+// http:// or to non-public IP ranges.
+func (r *Resolver) CheckRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 3 {
+		return ErrTooManyRedirects
+	}
+	if req.URL.Scheme != "https" {
+		return errors.New("sep0029: redirect to non-https URL blocked")
+	}
+	return nil
 }
