@@ -10,7 +10,6 @@
 
 import { extractRouting } from "./extract";
 import type { RoutingInput, RoutingResult } from "./types";
-import { internAssetString } from "../intern";
 
 export interface SEP7PayParams {
   destination: string;
@@ -119,8 +118,10 @@ function mapMemoType(sep7MemoType: string | undefined): RoutingInput["memoType"]
       return "hash";
     case "MEMO_RETURN":
       return "return";
-    default:
+    case "MEMO_NONE":
       return "none";
+    default:
+      return sep7MemoType;
   }
 }
 
@@ -150,7 +151,8 @@ function mapMemoType(sep7MemoType: string | undefined): RoutingInput["memoType"]
  */
 export function extractRoutingFromURI(uriString: string): ExtractRoutingFromURIResult {
   // 1. Validate scheme
-  if (!uriString.startsWith("web+stellar:")) {
+  uriString = uriString.trim();
+  if (!uriString.toLowerCase().startsWith("web+stellar:")) {
     return {
       success: false,
       error: "URI must use 'web+stellar:' scheme",
@@ -160,9 +162,9 @@ export function extractRoutingFromURI(uriString: string): ExtractRoutingFromURIR
 
   // 2. Split operation and query string
   const withoutScheme = uriString.slice("web+stellar:".length);
-  const [operation, queryString] = withoutScheme.includes("?")
-    ? withoutScheme.split("?", 2)
-    : [withoutScheme, ""];
+  const queryIndex = withoutScheme.indexOf("?");
+  const operation = queryIndex < 0 ? withoutScheme : withoutScheme.slice(0, queryIndex);
+  const queryString = queryIndex < 0 ? "" : withoutScheme.slice(queryIndex + 1);
 
   // 3. Only 'pay' operation is supported for routing extraction.
   // The operation is URI-derived text, so it passes through the query
@@ -170,7 +172,7 @@ export function extractRoutingFromURI(uriString: string): ExtractRoutingFromURIR
   if (operation !== "pay") {
     return {
       success: false,
-      error: `Unsupported operation: '${sanitizeSep7UriForLogging(operation)}'. Only 'pay' is supported for routing extraction.`,
+      error: "Only the pay operation is supported for routing extraction.",
       code: "UNSUPPORTED_OPERATION",
     };
   }
@@ -199,29 +201,17 @@ export function extractRoutingFromURI(uriString: string): ExtractRoutingFromURIR
 
   // 6. Extract optional parameters with safe decoding
   const rawParams: SEP7PayParams = {
-    destination: safelyDecode(destination.trim()),
-    amount: safelyDecode(params.get("amount")),
-    // Intern asset codes and issuer addresses: these short strings repeat
-    // heavily in payment streams and sharing references reduces GC pressure.
-    assetCode: internAssetString(safelyDecode(params.get("asset_code")) ?? "") || undefined,
-    assetIssuer: internAssetString(safelyDecode(params.get("asset_issuer")) ?? "") || undefined,
-    memo: safelyDecode(params.get("memo")),
-    memoType: safelyDecode(params.get("memo_type")),
-    callback: safelyDecode(params.get("callback")),
-    msg: safelyDecode(params.get("msg")),
-    networkPassphrase: safelyDecode(params.get("network_passphrase")),
-    originDomain: safelyDecode(params.get("origin_domain")),
-    signature: safelyDecode(params.get("signature")),
-    amount: safelyDecode(params.amount ?? null),
-    assetCode: safelyDecode(params.asset_code ?? null),
-    assetIssuer: safelyDecode(params.asset_issuer ?? null),
-    memo: safelyDecode(params.memo ?? null),
-    memoType: safelyDecode(params.memo_type ?? null),
-    callback: safelyDecode(params.callback ?? null),
-    msg: safelyDecode(params.msg ?? null),
-    networkPassphrase: safelyDecode(params.network_passphrase ?? null),
-    originDomain: safelyDecode(params.origin_domain ?? null),
-    signature: safelyDecode(params.signature ?? null),
+    destination: destination.trim(),
+    amount: params.amount || undefined,
+    assetCode: params.asset_code || undefined,
+    assetIssuer: params.asset_issuer || undefined,
+    memo: params.memo || undefined,
+    memoType: params.memo_type || undefined,
+    callback: params.callback || undefined,
+    msg: params.msg || undefined,
+    networkPassphrase: params.network_passphrase || undefined,
+    originDomain: params.origin_domain || undefined,
+    signature: params.signature || undefined,
   };
 
   // 7. Build RoutingInput for extractRouting
@@ -241,20 +231,6 @@ export function extractRoutingFromURI(uriString: string): ExtractRoutingFromURIR
     routing: routingResult,
     rawParams,
   };
-}
-
-/**
- * Safely decode a URL-encoded value, returning undefined for null/empty.
- */
-function safelyDecode(value: string | null): string | undefined {
-  if (value === null || value === "") {
-    return undefined;
-  }
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value; // Return raw if decoding fails
-  }
 }
 
 /**
