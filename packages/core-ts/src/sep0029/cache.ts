@@ -1,4 +1,4 @@
-import { isValidRfc1035Domain } from "../routing/memoRequirement";
+import { isValidRfc1035Domain } from "../domain/validator";
 
 /** Default time a fetched stellar.toml stays fresh: 15 minutes. */
 export const DEFAULT_STELLAR_TOML_TTL_MS = 15 * 60 * 1000;

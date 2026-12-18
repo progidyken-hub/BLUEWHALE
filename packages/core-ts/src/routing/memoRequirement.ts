@@ -1,19 +1,10 @@
 import type { MemoRequirementFetcher, RoutingInput, RoutingResult } from "./types";
 import { extractRouting } from "./extract";
-import { RFC1035_LABEL, TRAILING_SLASH } from "../patterns";
+import { TRAILING_SLASH } from "../patterns";
 
 const DEFAULT_HORIZON_URL = "https://horizon.stellar.org";
 
-/**
- * Validates domain format conforming to RFC 1035 rules (Issue #293).
- */
-export function isValidRfc1035Domain(domain: string): boolean {
-  if (!domain || domain.length > 253) return false;
-  const labels = domain.split(".");
-  if (labels.length < 2) return false;
-
-  return labels.every((label) => RFC1035_LABEL.test(label));
-}
+export { isValidRfc1035Domain } from "../domain/validator";
 
 export type MemoRequirement = {
   required: boolean;

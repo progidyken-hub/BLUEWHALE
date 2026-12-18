@@ -10,14 +10,15 @@ const MAX_UINT64 = 18446744073709551615n;
  * Uses BigInt for the ID to prevent precision loss and ensures the ID is within uint64 boundaries.
  * 
  * @param baseG - Ed25519 public key string starting with 'G'.
- * @param id - The 64-bit routing ID as a BigInt.
+ * @param id - The 64-bit routing ID as a bigint or canonical decimal string.
  * @returns The encoded muxed address string starting with 'M'.
- * @throws {TypeError} If ID is not a BigInt.
+ * @throws {TypeError} If ID is neither a bigint nor a canonical decimal string.
  * @throws {RangeError} If ID is outside the uint64 range [0, 2^64-1].
  */
-export function encodeMuxed(baseG: string, id: bigint): string {
+export function encodeMuxed(baseG: string, id: bigint | string): string {
+  if (typeof id === "string" && /^(0|[1-9][0-9]{0,19})$/.test(id)) id = BigInt(id);
   if (typeof id !== "bigint") {
-    throw new TypeError(`ID must be a bigint, received ${typeof id}`);
+    throw new TypeError(`ID must be a bigint or a canonical unsigned decimal string`);
   }
 
   if (id < 0n || id > MAX_UINT64) {

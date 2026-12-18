@@ -202,6 +202,12 @@ export function isValidDomain(
   return validateDomain(domain, options).valid;
 }
 
+/** Validate a hostname for SEP lookups, with no trailing dot or numeric TLD. */
+export function isValidRfc1035Domain(domain: string): boolean {
+  return typeof domain === "string" && domain === domain.trim() &&
+    !/\.\d+$/.test(domain) && isValidDomain(domain, { allowTrailingDot: false });
+}
+
 /** Returns true if input is an IPv4 or IPv6 address literal. */
 export function isIpLiteral(input: string): boolean {
   if (typeof input !== "string" || input.length === 0 || input.length > 253) {
