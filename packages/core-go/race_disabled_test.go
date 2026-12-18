@@ -1,5 +1,5 @@
 //go:build !race
 
-package corego
+package core
 
 const raceEnabled = false
