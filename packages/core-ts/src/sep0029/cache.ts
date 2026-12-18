@@ -9,6 +9,7 @@ export interface StellarTomlCacheOptions {
    * usable `Cache-Control: max-age`. Defaults to 15 minutes.
    */
   ttlMs?: number;
+  maxEntries?: number;
   /**
    * Honour the response's `Cache-Control` header: `max-age` replaces
    * `ttlMs`, and `no-store` / `no-cache` / `max-age=0` disable caching for
@@ -47,6 +48,7 @@ interface Entry {
 export class StellarTomlCache {
   private readonly entries = new Map<string, Entry>();
   private readonly ttlMs: number;
+  private readonly maxEntries: number;
   private readonly respectCacheControl: boolean;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
@@ -55,6 +57,10 @@ export class StellarTomlCache {
     const ttlMs = options.ttlMs ?? DEFAULT_STELLAR_TOML_TTL_MS;
     if (!Number.isFinite(ttlMs) || ttlMs < 0) {
       throw new RangeError(`ttlMs must be a finite, non-negative number, got ${ttlMs}`);
+    }
+    this.maxEntries = options.maxEntries ?? 500;
+    if (!Number.isSafeInteger(this.maxEntries) || this.maxEntries < 1) {
+      throw new RangeError("maxEntries must be a positive safe integer");
     }
     this.ttlMs = ttlMs;
     this.respectCacheControl = options.respectCacheControl ?? true;
@@ -79,6 +85,8 @@ export class StellarTomlCache {
 
     const cached = this.entries.get(key);
     if (cached && cached.expiresAt > this.now()) {
+      this.entries.delete(key);
+      this.entries.set(key, cached);
       return cached.value;
     }
 
@@ -97,7 +105,13 @@ export class StellarTomlCache {
         throw error;
       },
     );
+    this.entries.delete(key);
     this.entries.set(key, entry);
+    while (this.entries.size > this.maxEntries) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest === undefined) break;
+      this.entries.delete(oldest);
+    }
     return entry.value;
   }
 
