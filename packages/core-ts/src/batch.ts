@@ -1,4 +1,6 @@
-import { BluewhaleError } from "./errors";
+import { extractRouting } from "./routing/extract";
+import type { RoutingInput } from "./routing/types";
+import { BluewhaleError, BluewhaleErrorCode } from "./errors";
 import type { DepositDestination } from "./types";
 import type { RawOperation } from "./types";
 
@@ -7,11 +9,9 @@ import type { RawOperation } from "./types";
  *
  * Exactly one of `result` or `error` is populated depending on `success`.
  */
-export interface DepositBatchItem {
-  success: boolean;
-  result?: DepositDestination;
-  error?: BluewhaleError;
-}
+export type DepositBatchItem =
+  | { success: true; index: number; result: DepositDestination }
+  | { success: false; index: number; error: BluewhaleError };
 
 /**
  * Parse a batch of raw operations into deposit destinations.
@@ -31,19 +31,34 @@ export function parseDepositBatch(
 
   for (let i = 0; i < operations.length; i++) {
     try {
-      results[i] = { success: true, result: parse(operations[i]) };
+      results[i] = { success: true, index: i, result: parse(operations[i]) };
     } catch (err) {
       const error =
         err instanceof BluewhaleError
           ? err
           : new BluewhaleError(
               // Fall back to a generic code for unexpected failures.
-              (err as BluewhaleError)?.code ?? ("UNKNOWN" as never),
+              BluewhaleErrorCode.Unknown,
               err instanceof Error ? err.message : String(err),
             );
-      results[i] = { success: false, error };
+      results[i] = { success: false, index: i, error };
     }
   }
 
   return results;
+}
+
+/** Extract routing while preserving input order and summarizing the results. */
+export function extractRoutingBatch(inputs: readonly RoutingInput[]) {
+  const items = inputs.map((input) => extractRouting(input));
+  const summary = { total: items.length, routable: 0, unroutable: 0, withWarnings: 0, withErrors: 0 };
+  for (const item of items) {
+    if (item.destinationError) summary.unroutable++;
+    else summary.routable++;
+    if (item.warnings.length) summary.withWarnings++;
+    if (item.destinationError || item.warnings.some((warning) => warning.severity === "error")) {
+      summary.withErrors++;
+    }
+  }
+  return { items, summary };
 }

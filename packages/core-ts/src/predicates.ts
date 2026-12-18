@@ -41,3 +41,5 @@ export function isMuxedAddress(addr: unknown): addr is MuxedAddress {
 export function isContractAddress(addr: unknown): addr is ContractAddress {
   return typeof addr === "string" && detect(addr) === "C";
 }
+
+export { isSecretSeedLike } from "./strkey/index";

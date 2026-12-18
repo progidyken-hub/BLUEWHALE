@@ -19,3 +19,5 @@ export * from "./routing/memoRequirement";
 export * from "./routing";
 export * from "./domain";
 export * from "./sep0029/cache";
+export * from "./batch";
+export * from "./xdr/extract";

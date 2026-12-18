@@ -21,6 +21,8 @@ export type MemoRequirement = {
 
 export interface StellarTomlResolverOptions {
   allowHttp?: boolean;
+  timeoutMs?: number;
+  signal?: AbortSignal;
   pinnedCertFingerprints?: string[];
 }
 
@@ -45,14 +47,29 @@ export async function fetchMemoRequirement(
   if (!options?.allowHttp && !horizonUrl.startsWith("https://")) {
     throw new Error("SEP-0029 requires strict HTTPS protocol for resolver endpoint");
   }
-  const response = await fetchImpl(
-    `${horizonUrl.replace(TRAILING_SLASH, "")}/accounts/${encodeURIComponent(baseAccount)}`
-  );
-  if (!response.ok) return false;
-
-  const account = (await response.json()) as { data?: Record<string, unknown> };
-  return decodeDataValue(account.data?.["config.memo_required"]) ||
-    decodeDataValue(account.data?.["config.requiring_memo"]);
+  if (options?.pinnedCertFingerprints?.length) {
+    throw new Error("Certificate pinning is not supported by standard fetch");
+  }
+  const controller = new AbortController();
+  const external = options?.signal;
+  const abort = () => controller.abort(external?.reason);
+  if (external?.aborted) abort();
+  else external?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? 5000);
+  try {
+    const response = await fetchImpl(
+      `${horizonUrl.replace(TRAILING_SLASH, "")}/accounts/${encodeURIComponent(baseAccount)}`,
+      { signal: controller.signal },
+    );
+    if (response.status === 404) return false;
+    if (!response.ok) throw new Error(`Horizon returned HTTP ${response.status}`);
+    const account = (await response.json()) as { data?: Record<string, unknown> };
+    return decodeDataValue(account.data?.["config.memo_required"]) ||
+      decodeDataValue(account.data?.["config.requiring_memo"]);
+  } finally {
+    clearTimeout(timer);
+    external?.removeEventListener("abort", abort);
+  }
 }
 
 /**
@@ -61,7 +78,8 @@ export async function fetchMemoRequirement(
  */
 export async function extractRoutingAsync(
   input: RoutingInput,
-  requirementFetcher: MemoRequirementFetcher = fetchMemoRequirement
+  requirementFetcher: MemoRequirementFetcher = fetchMemoRequirement,
+  onLookupError?: (error: unknown) => void
 ): Promise<RoutingResult> {
   const result = extractRouting(input);
   if (!result.destinationBaseAccount || result.routingId !== null || result.destinationError) {
@@ -79,8 +97,8 @@ export async function extractRoutingAsync(
         },
       ];
     }
-  } catch {
-    // Network/configuration failures must not change the synchronous result.
+  } catch (error) {
+    onLookupError?.(error);
   }
   return result;
 }
