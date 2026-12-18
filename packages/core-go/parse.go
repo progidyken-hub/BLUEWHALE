@@ -1,4 +1,4 @@
-package bluewhale
+package core
 
 import (
 	"encoding/base32"
