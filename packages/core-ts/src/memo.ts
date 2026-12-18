@@ -1,6 +1,3 @@
-import { StrKey } from "./strkey";
-import { UnsignedHyper } from "@stellar/js-xdr";
-
 /**
  * The maximum value of a uint64, as a BigInt.
  */
@@ -73,8 +70,10 @@ export function parseMemoId(value: bigint | string | number): bigint {
 /**
  * Serializes a memo ID BigInt into its uint64 XDR representation.
  */
-export function memoIdToXdr(id: bigint): UnsignedHyper {
-  return UnsignedHyper.fromString(parseMemoId(id).toString());
+export function memoIdToBytes(id: bigint): Uint8Array {
+  const bytes = new Uint8Array(8);
+  new DataView(bytes.buffer).setBigUint64(0, parseMemoId(id));
+  return bytes;
 }
 
 /**
