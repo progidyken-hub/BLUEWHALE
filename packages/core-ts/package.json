@@ -54,7 +54,9 @@
     "typescript": "^7.0.2",
     "vitest": "^5.1.1"
   },
-  "dependencies": {
-    "commander": "^15.1.0"
+  "peerDependenciesMeta": {
+    "@stellar/stellar-sdk": {
+      "optional": true
+    }
   }
 }

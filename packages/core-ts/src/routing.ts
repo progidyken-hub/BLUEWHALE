@@ -1,7 +1,10 @@
-import { StrKey } from "./strkey";
+import { parse } from "./address/parse";
+import { BluewhaleError, BluewhaleErrorCode } from "./errors";
 
 export interface DepositDestination {
   address: string;
+  baseG?: string;
+  muxedId?: bigint;
   memo?: string;
   memoType?: "text" | "id" | "hash" | "return";
   route?: DepositRoute[];
@@ -46,8 +49,14 @@ export function parseDepositDestination(
 
 function parseRaw(input: string): DepositDestination {
   const trimmed = input.trim();
-  if (!StrKey.isValidEd25519PublicKey(trimmed)) {
-    throw new Error(`Invalid deposit destination: ${input}`);
+  try {
+    const result = parse(trimmed);
+    if (result.kind === "G") return { address: result.address };
+    if (result.kind === "M") {
+      return { address: result.address, baseG: result.baseG, muxedId: result.muxedId };
+    }
+  } catch {
+    // Do not expose the supplied destination in an error.
   }
-  return { address: trimmed };
+  throw new BluewhaleError(BluewhaleErrorCode.InvalidChecksum, "Invalid deposit destination");
 }

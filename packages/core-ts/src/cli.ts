@@ -1,38 +1,46 @@
 #!/usr/bin/env node
-import { Command } from "commander";
+import { parseArgs } from "node:util";
+import { extractRoutingFromURI } from "./routing/extractFromURI";
 import { extractRouting } from "./routing/extract";
 import { stringifyRoutingResult } from "./routing/result";
-import type { RoutingInput } from "./routing/types";
-
-const program = new Command();
-
-program
-  .name("stellar-route")
-  .description(
-    "Debug Stellar deposit routing: test a destination address + memo combination and see the resulting RoutingResult."
-  )
-  .requiredOption("--dest <address>", "Destination Stellar address (G... or M...)")
-  .option("--memo <value>", "Memo value (e.g. a MEMO_ID or MEMO_TEXT value)")
-  .option("--type <type>", "Memo type: none, id, text, hash, return", "none")
-  .parse(process.argv);
-
-const opts = program.opts();
-
-const input: RoutingInput = {
-  destination: opts.dest,
-  memoType: opts.type,
-  memoValue: opts.memo ?? null,
-  sourceAccount: null,
-};
 
 try {
-  const result = extractRouting(input);
-  console.log(stringifyRoutingResult(result, 2));
-} catch (error) {
-  if (error instanceof Error) {
-    console.error(`Error: ${error.message}`);
+  const { values } = parseArgs({
+    options: {
+      dest: { type: "string" },
+      memo: { type: "string" },
+      type: { type: "string", default: "none" },
+      uri: { type: "string" },
+      strict: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  if (values.help) {
+    console.log("Usage: stellar-route --dest <address> [--memo <value>] [--type <type>] | --uri <SEP-7 URI>");
+  } else if (values.uri) {
+    if (values.dest) throw new Error("Choose either --dest or --uri");
+    const result = extractRoutingFromURI(values.uri);
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.success) process.exitCode = values.strict ? 2 : 1;
+    else if (values.strict && (result.routing.destinationError ||
+      result.routing.warnings.some((warning) => warning.severity === "error"))) {
+      process.exitCode = 2;
+    }
   } else {
-    console.error("An unknown error occurred.");
+    if (!values.dest) throw new Error("--dest is required");
+    const result = extractRouting({
+      destination: values.dest,
+      memoType: values.type ?? "none",
+      memoValue: values.memo ?? null,
+      sourceAccount: null,
+    });
+    console.log(stringifyRoutingResult(result, 2));
+    if (values.strict && (result.destinationError ||
+      result.warnings.some((warning) => warning.severity === "error"))) {
+      process.exitCode = 2;
+    }
   }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : "Routing failed.");
   process.exitCode = 1;
 }
