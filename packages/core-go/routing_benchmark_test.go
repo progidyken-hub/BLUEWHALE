@@ -50,3 +50,12 @@ func BenchmarkRoutingSustained(b *testing.B) {
 func extractRouting(addr string) string {
 	return fmt.Sprintf("%s", addr)
 }
+
+func BenchmarkAddressCacheGet(b *testing.B) {
+	cache := NewAddressCache(CacheConfig{Capacity: 1024})
+	cache.Put("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF")
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		cache.Get("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF")
+	}
+}
