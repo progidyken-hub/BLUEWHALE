@@ -57,6 +57,16 @@
     }
   },
   {
+    "description": "canonical M-address for id=9007199254740993 (2^53 + 1, beyond IEEE 754 exact integer range)",
+    "input": {
+      "mAddress": "MAYCUYT553C5LHVE2XPW5GMEJT4BXGM7AHMJWLAPZP53KJO7EIQACABAAAAAAAAAAAFZH"
+    },
+    "expected": {
+      "base_g": "GAYCUYT553C5LHVE2XPW5GMEJT4BXGM7AHMJWLAPZP53KJO7EIQADRSI",
+      "id": "9007199254740993"
+    }
+  },
+  {
     "description": "canonical M-address for id=18446744073709551615",
     "input": {
       "mAddress": "MAYCUYT553C5LHVE2XPW5GMEJT4BXGM7AHMJWLAPZP53KJO7EIQAD7777777777774OFW"
