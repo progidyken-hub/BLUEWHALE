@@ -1,0 +1,82 @@
+name: Mutation Testing (core-ts)
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: mutation-ts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'run-mutation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Stryker incremental report
+        uses: actions/cache@v4
+        with:
+          path: packages/core-ts/.stryker-tmp/incremental.json
+          key: stryker-incremental-${{ github.ref_name }}-${{ hashFiles('packages/core-ts/src/**', 'packages/core-ts/stryker.config.mjs') }}
+          restore-keys: |
+            stryker-incremental-${{ github.ref_name }}-
+            stryker-incremental-
+
+      - name: Run Stryker mutation testing
+        run: pnpm --filter @redishfish/bluewhale-core mutation:ci
+
+      - name: Summarize mutation score
+        if: always()
+        run: |
+          REPORT=packages/core-ts/reports/mutation/mutation.json
+          if [ -f "$REPORT" ]; then
+            node -e "
+              const fs = require('fs');
+              const r = JSON.parse(fs.readFileSync('$REPORT', 'utf8'));
+              const files = Object.values(r.files || {});
+              let killed = 0, total = 0;
+              for (const f of files) {
+                for (const m of Object.values(f.mutants || {})) {
+                  total++;
+                  if (m.status === 'Killed' || m.status === 'Timeout') killed++;
+                }
+              }
+              const score = total ? ((killed / total) * 100).toFixed(2) : '0.00';
+              const lines = [
+                '## Stryker Mutation Testing (core-ts)',
+                '',
+                '| Metric | Value |',
+                '| --- | --- |',
+                '| Mutation score | ' + score + '% |',
+                '| Killed / Total | ' + killed + ' / ' + total + ' |',
+                '| Threshold (break) | 60% |',
+              ];
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+            "
+          else
+            echo 'Mutation report not found at '"$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report-core-ts
+          path: packages/core-ts/reports/mutation/
+          if-no-files-found: warn

@@ -22,8 +22,17 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce pnpm-only lockfile hygiene
+        run: |
+          stray=$(find . -path ./node_modules -prune -o \( -name package-lock.json -o -name yarn.lock \) -print)
+          if [ -n "$stray" ]; then
+            echo "Stray non-pnpm lockfiles found (pnpm-lock.yaml is the single JS lockfile):"
+            echo "$stray"
+            exit 1
+          fi
       - uses: pnpm/action-setup@v6
         with:
           version: 9

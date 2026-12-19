@@ -2,173 +2,112 @@ name: Nightly Fuzz
 
 on:
   schedule:
-    # Run every night at 01:00 UTC (2 hours before the existing fuzz jobs)
-    - cron: "0 1 * * *"
+    - cron: "0 3 * * *"
   workflow_dispatch:
-    inputs:
-      fuzztime:
-        description: "Total fuzz duration per target (Go duration string, e.g. 2h, 30m)"
-        required: false
-        default: "2h"
 
 permissions:
   contents: read
-  issues: write   # Required to open a GitHub issue on crasher discovery
+  issues: write
 
 jobs:
-  fuzz-go:
-    name: "Go – ${{ matrix.target }} (2 h)"
+  differential-fuzz:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [FuzzParse, FuzzDetect]
+    timeout-minutes: 60
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - name: Set up Go
-        uses: actions/setup-go@v7
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          go-version-file: packages/core-go/go.mod
+          node-version: "20"
 
-      - name: Run ${{ matrix.target }} for ${{ inputs.fuzztime || '2h' }}
-        id: fuzz
-        working-directory: packages/core-go
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@v1
+
+      - name: Build core-ts
         run: |
-          go test ./address \
-            -run '^$' \
-            -fuzz '^${{ matrix.target }}$' \
-            -fuzztime "${{ inputs.fuzztime || '2h' }}"
+          npm ci
+          npm run build --workspace=core-ts
 
-      - name: Archive crashing seed inputs
-        if: failure() && steps.fuzz.outcome == 'failure'
-        uses: actions/upload-artifact@v7
-        with:
-          name: crashers-go-${{ matrix.target }}-${{ github.run_id }}
-          path: packages/core-go/address/testdata/fuzz/
-          if-no-files-found: ignore
-          retention-days: 90
-
-      - name: File GitHub issue on crasher discovery
-        if: failure()
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const title = `🐛 Nightly fuzz crasher: Go \`${{ matrix.target }}\` (run #${{ github.run_id }})`;
-            const body = [
-              '## Nightly Fuzzing Failure',
-              '',
-              `A panic or crasher was discovered by the nightly Go fuzzer.`,
-              '',
-              `| Field | Value |`,
-              `|-------|-------|`,
-              `| **Target** | \`${{ matrix.target }}\` |`,
-              `| **Workflow run** | [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |`,
-              `| **Branch/ref** | \`${{ github.ref_name }}\` |`,
-              `| **Triggered by** | ${{ github.event_name }} |`,
-              '',
-              '## Reproducing',
-              '',
-              '1. Download the **crashers** artifact attached to the workflow run above.',
-              '2. Place the crashing input under `packages/core-go/address/testdata/fuzz/${{ matrix.target }}/`.',
-              '3. Run:',
-              '   ```bash',
-              '   cd packages/core-go',
-              '   go test ./address -run ${{ matrix.target }}',
-              '   ```',
-              '',
-              '## Next Steps',
-              '',
-              '- [ ] Identify the root cause.',
-              '- [ ] Add the crashing input as a regression test vector.',
-              '- [ ] Fix the underlying bug and open a PR referencing this issue.',
-            ].join('\n');
-
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title,
-              body,
-              labels: ['bug', 'fuzzing', 'ci'],
-            });
-
-  fuzz-rust:
-    name: "Rust – rust-address-fuzzer (2 h)"
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Run Rust fuzzer for ${{ inputs.fuzztime || '2h' }}
+      - name: Run differential fuzzer
         id: fuzz
         run: |
-          cd examples/rust-address-fuzzer
-          # Convert Go-style duration to seconds for the Rust runner.
-          # Accepts '2h', '30m', '90s', or plain integer seconds.
-          DURATION="${{ inputs.fuzztime || '2h' }}"
-          if [[ "$DURATION" =~ ^([0-9]+)h$ ]]; then
-            SECS=$(( ${BASH_REMATCH[1]} * 3600 ))
-          elif [[ "$DURATION" =~ ^([0-9]+)m$ ]]; then
-            SECS=$(( ${BASH_REMATCH[1]} * 60 ))
-          elif [[ "$DURATION" =~ ^([0-9]+)s?$ ]]; then
-            SECS="${BASH_REMATCH[1]}"
-          else
-            SECS=7200
+          SEED=$(( (RANDOM << 15) ^ RANDOM ))
+          echo "seed=${SEED}" >> "$GITHUB_OUTPUT"
+          set +e
+          node scripts/differential-fuzz.js \
+            --count 50000 \
+            --seed "$SEED" \
+            --require-all \
+            --compare-errors \
+            --out differential-discrepancies.log
+          STATUS=$?
+          set -e
+          MISMATCHES=0
+          if [ -f differential-discrepancies.log ]; then
+            MISMATCHES=$(wc -l < differential-discrepancies.log | tr -d ' ')
           fi
-          cargo run --release -- --random 100000 --max-iterations 100000 --time-limit "$SECS"
+          echo "mismatches=${MISMATCHES}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Differential Fuzz Summary"
+            echo ""
+            echo "- PRNG seed: \`${SEED}\`"
+            echo "- Mismatches: ${MISMATCHES}"
+            echo "- Reproduce locally: \`node scripts/differential-fuzz.js --count 50000 --seed ${SEED} --require-all --compare-errors\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $STATUS
 
-      - name: Archive crashing seed inputs
-        if: failure() && steps.fuzz.outcome == 'failure'
-        uses: actions/upload-artifact@v7
-        with:
-          name: crashers-rust-${{ github.run_id }}
-          path: examples/rust-address-fuzzer/findings/
-          if-no-files-found: ignore
-          retention-days: 90
-
-      - name: File GitHub issue on crasher discovery
+      - name: Upload discrepancy log
         if: failure()
-        uses: actions/github-script@v9
+        uses: actions/upload-artifact@v4
+        with:
+          name: differential-discrepancies
+          path: differential-discrepancies.log
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Report failure issue
+        if: failure()
+        uses: actions/github-script@v7
         with:
           script: |
-            const title = `🐛 Nightly fuzz crasher: Rust address-fuzzer (run #${{ github.run_id }})`;
-            const body = [
-              '## Nightly Fuzzing Failure',
-              '',
-              'A panic or crasher was discovered by the nightly Rust fuzzer.',
-              '',
-              `| Field | Value |`,
-              `|-------|-------|`,
-              `| **Target** | \`rust-address-fuzzer\` |`,
-              `| **Workflow run** | [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |`,
-              `| **Branch/ref** | \`${{ github.ref_name }}\` |`,
-              `| **Triggered by** | ${{ github.event_name }} |`,
-              '',
-              '## Reproducing',
-              '',
-              '1. Download the **crashers** artifact attached to the workflow run above.',
-              '2. Place the crashing inputs under `examples/rust-address-fuzzer/findings/`.',
-              '3. Run:',
-              '   ```bash',
-              '   cd examples/rust-address-fuzzer',
-              '   cargo run --release -- --replay findings/',
-              '   ```',
-              '',
-              '## Next Steps',
-              '',
-              '- [ ] Identify the root cause.',
-              '- [ ] Add the crashing input as a regression test vector.',
-              '- [ ] Fix the underlying bug and open a PR referencing this issue.',
-            ].join('\n');
-
-            await github.rest.issues.create({
+            const seed = '${{ steps.fuzz.outputs.seed }}';
+            const mismatches = '${{ steps.fuzz.outputs.mismatches }}';
+            const title = `Nightly differential fuzz failure (seed ${seed})`;
+            const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title,
-              body,
-              labels: ['bug', 'fuzzing', 'ci'],
+              state: 'open',
+              labels: 'nightly-fuzz',
             });
+            const existing = issues.find((i) => i.title === title);
+            const body = [
+              `Differential fuzzing failed on run ${context.runId}.`,
+              '',
+              `- PRNG seed: \`${seed}\``,
+              `- Mismatches: ${mismatches}`,
+              `- Reproduce: \`node scripts/differential-fuzz.js --count 50000 --seed ${seed} --require-all --compare-errors\``,
+              '',
+              'See the `differential-discrepancies` artifact for details.',
+            ].join('\n');
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['nightly-fuzz'],
+              });
+            }
