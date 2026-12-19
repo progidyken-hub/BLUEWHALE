@@ -1,3 +1,5 @@
+import { isContractAddress } from "../predicates";
+
 /**
  * SEP-0029 contract deposit routing resolution.
  *
@@ -28,6 +30,7 @@ export type Sep29Destination = Sep29HttpDestination | Sep29ContractDestination;
 export type Sep29ResolverConfig = {
   /** Per-attempt timeout in milliseconds. Defaults to 5000. */
   timeoutMs?: number;
+  allowHttp?: boolean;
   /** Number of retry attempts after the first failure. Defaults to 2. */
   retries?: number;
   /** Base backoff delay in milliseconds between retries. Defaults to 250. */
@@ -65,6 +68,7 @@ export function parseSep29Destination(raw: unknown): Sep29Destination {
     return { kind: "http", url: raw.url };
   }
   if (isContractDestination(raw)) {
+    if (!isContractAddress(raw.contract)) throw new TypeError("Invalid SEP-0029 contract address");
     const dest: Sep29ContractDestination = {
       kind: "contract",
       contract: raw.contract,
@@ -84,7 +88,7 @@ async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetchImpl(url, { signal: controller.signal });
+    return await fetchImpl(url, { signal: controller.signal, redirect: "error" });
   } finally {
     clearTimeout(timer);
   }
@@ -107,6 +111,16 @@ export async function resolveSep29Destination(
     return parsed;
   }
 
+  const endpoint = new URL(parsed.url);
+  if (endpoint.protocol !== "https:" && !(config.allowHttp && endpoint.protocol === "http:")) {
+    throw new TypeError("SEP-0029 requires an HTTPS endpoint");
+  }
+  const host = endpoint.hostname.replace(/\.$/, "").toLowerCase();
+  if (endpoint.username || endpoint.password || !host.includes(".") ||
+      /^(?:\d+(?:\.\d+){3}|\[.*\])$/.test(host) ||
+      /\.(?:localhost|local|internal)$/.test(host)) {
+    throw new TypeError("SEP-0029 requires a public DNS hostname");
+  }
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const retries = config.retries ?? DEFAULT_RETRIES;
   const retryDelayMs = config.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
@@ -116,6 +130,10 @@ export async function resolveSep29Destination(
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const response = await fetchWithTimeout(parsed.url, timeoutMs, fetchImpl);
+      if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+        lastError = new Error(`SEP-0029 resolver HTTP ${response.status}`);
+        break;
+      }
       if (!response.ok) {
         throw new Error(`SEP-0029 resolver HTTP ${response.status}`);
       }

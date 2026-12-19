@@ -1,6 +1,3 @@
-import { StrKey } from "./strkey";
-import { UnsignedHyper } from "@stellar/js-xdr";
-
 /**
  * The maximum value of a uint64, as a BigInt.
  */
@@ -73,8 +70,10 @@ export function parseMemoId(value: bigint | string | number): bigint {
 /**
  * Serializes a memo ID BigInt into its uint64 XDR representation.
  */
-export function memoIdToXdr(id: bigint): UnsignedHyper {
-  return UnsignedHyper.fromString(parseMemoId(id).toString());
+export function memoIdToBytes(id: bigint): Uint8Array {
+  const bytes = new Uint8Array(8);
+  new DataView(bytes.buffer).setBigUint64(0, parseMemoId(id));
+  return bytes;
 }
 
 /**
@@ -86,8 +85,10 @@ export function memoIdToXdr(id: bigint): UnsignedHyper {
  *
  * @throws {RangeError} if the UTF-8 byte length exceeds 28.
  */
+const memoTextEncoder = new TextEncoder();
+
 export function validateMemoText(text: string): string {
-  const byteLength = new TextEncoder().encode(text).length;
+  const byteLength = memoTextEncoder.encode(text).length;
   if (byteLength > MAX_MEMO_TEXT_BYTES) {
     throw new RangeError(
       `Memo text exceeds maximum of ${MAX_MEMO_TEXT_BYTES} UTF-8 bytes: ` +
@@ -101,10 +102,10 @@ export type MemoType = "none" | "id" | "text" | "hash" | "return";
 
 export type Memo = {
   type: MemoType;
-  value?: bigint | string | Buffer;
+  value?: bigint | string | Uint8Array;
 };
 
-export type MemoValue = null | bigint | string | Buffer;
+export type MemoValue = null | bigint | string | Uint8Array;
 
 export class MemoNone {
   type: "none" = "none";
@@ -131,18 +132,18 @@ export class MemoText {
 
 export class MemoHash {
   type: "hash" = "hash";
-  value: Buffer;
+  value: Uint8Array;
 
-  constructor(hash: Buffer) {
+  constructor(hash: Uint8Array) {
     this.value = hash;
   }
 }
 
 export class MemoReturn {
   type: "return" = "return";
-  value: Buffer;
+  value: Uint8Array;
 
-  constructor(hash: Buffer) {
+  constructor(hash: Uint8Array) {
     this.value = hash;
   }
 }
@@ -156,9 +157,9 @@ export function parseMemo(memo: Memo): MemoNone | MemoID | MemoText | MemoHash |
     case "text":
       return new MemoText(memo.value as string);
     case "hash":
-      return new MemoHash(memo.value as Buffer);
+      return new MemoHash(memo.value as Uint8Array);
     case "return":
-      return new MemoReturn(memo.value as Buffer);
+      return new MemoReturn(memo.value as Uint8Array);
     default:
       throw new RangeError(`Unknown memo type: ${(memo as Memo).type}`);
   }
