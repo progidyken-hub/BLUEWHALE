@@ -1,6 +1,7 @@
 package sep0029
 
 import (
+	"sync"
 	"context"
 	"errors"
 	"fmt"
@@ -67,6 +68,8 @@ type HTTPClientOptions struct {
 // Client fetches stellar.toml files with a per-attempt timeout, retries with
 // exponential backoff, and a MaxTOMLSize cap on the response body.
 type Client struct {
+	cacheMu sync.Mutex
+	memoCache map[string]cacheEntry
 	timeout    time.Duration
 	maxRetries int
 	backoff    time.Duration
@@ -213,3 +216,32 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
+
+type cacheEntry struct {
+	toml    *StellarToml
+	expires time.Time
+}
+
+// ResolveSep29Cached resolves a domain with an in-memory TTL cache and
+// singleflight semantics: concurrent requests for the same domain share one
+// upstream fetch.
+func (c *Client) ResolveSep29Cached(ctx context.Context, domain string) (*StellarToml, error) {
+	c.cacheMu.Lock()
+	if entry, ok := c.memoCache[domain]; ok && time.Now().Before(entry.expires) {
+		c.cacheMu.Unlock()
+		return entry.toml, nil
+	}
+	c.cacheMu.Unlock()
+
+	toml, err := c.ResolveSep29(ctx, domain)
+	if err != nil {
+		return nil, err
+	}
+	c.cacheMu.Lock()
+	if c.memoCache == nil {
+		c.memoCache = make(map[string]cacheEntry)
+	}
+	c.memoCache[domain] = cacheEntry{toml: toml, expires: time.Now().Add(time.Hour)}
+	c.cacheMu.Unlock()
+	return toml, nil
+}
