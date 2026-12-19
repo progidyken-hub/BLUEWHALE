@@ -1,113 +1,109 @@
-import React, { CSSProperties } from 'react';
-import { decodeMuxedAddress } from './utils/strkey';
+import React from 'react';
+import type { AddressInputLocale } from './i18n';
+import { getTranslations } from './i18n';
 
 export interface MemoConflictWarningProps {
-  /** The destination address currently entered by the user. */
-  address: string;
-  /** The memo currently entered by the user. */
-  memo: string;
-  /**
-   * Called when the user clicks "Convert to standard G-address".
-   * Receives the base `G...` account and the muxed ID that the M-address
-   * carried, so the caller can replace the address (and keep or drop the memo).
-   * When omitted, the convert button is not rendered.
-   */
-  onConvert?: (baseAccount: string, muxedId: string) => void;
-  /** Additional CSS class names merged onto the root element. */
-  className?: string;
-  /** Inline styles applied to the root element. */
-  style?: CSSProperties;
+  /** The memo value that conflicts with an existing memo */
+  memo?: string;
+  /** Callback when user chooses to convert the memo */
+  onConvert?: () => void;
+  /** Callback when user dismisses the warning */
+  onDismiss?: () => void;
+  /** Locale for localized copy */
+  locale?: AddressInputLocale;
+  /** Optional translation overrides */
+  translations?: Partial<Record<string, string>>;
 }
 
-/** True when the inputs combine a muxed M-address with a non-empty memo. */
-export function hasMemoConflict(address: string, memo: string): boolean {
-  return address.trim().toUpperCase().startsWith('M') && memo.trim().length > 0;
-}
+const DEFAULT_TRANSLATIONS: Record<string, string> = {
+  title: 'Memo conflict detected',
+  description:
+    'This memo is already used by another transaction. Converting it may result in lost funds.',
+  convert: 'Convert memo',
+  dismiss: 'Dismiss',
+};
 
-/**
- * Prominent warning shown when a muxed (M...) address and a memo are both
- * present. The M-address already encodes a routing ID, so the receiving
- * service may ignore the memo or credit a different sub-account, and funds
- * can be lost. Renders nothing when there is no conflict.
- */
-export const MemoConflictWarning: React.FC<MemoConflictWarningProps> = ({
-  address,
+export function MemoConflictWarning({
   memo,
   onConvert,
-  className,
-  style,
-}) => {
-  if (!hasMemoConflict(address, memo)) return null;
-
-  const decoded = decodeMuxedAddress(address);
-  const rootClass = ['bw-memo-conflict', className].filter(Boolean).join(' ');
+  onDismiss,
+  locale = 'en',
+  translations,
+}: MemoConflictWarningProps) {
+  const i18n = getTranslations(locale);
+  const t = {
+    ...DEFAULT_TRANSLATIONS,
+    ...(i18n?.memoConflict ?? {}),
+    ...(translations ?? {}),
+  };
 
   return (
     <div
       role="alert"
-      className={rootClass}
-      data-testid="memo-conflict-warning"
       style={{
-        marginTop: '0.75rem',
-        padding: '0.875rem 1rem',
-        backgroundColor: '#fef2f2',
-        border: '2px solid #dc2626',
-        borderLeftWidth: '6px',
-        borderRadius: '0.5rem',
-        color: '#7f1d1d',
-        fontSize: '0.875rem',
-        lineHeight: 1.45,
-        ...style,
+        backgroundColor: 'var(--bw-danger-bg)',
+        border: '1px solid var(--bw-danger-border)',
+        color: 'var(--bw-danger-text)',
+        borderRadius: '8px',
+        padding: '12px 16px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
       }}
     >
-      <div
-        className="bw-memo-conflict__title"
-        style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.35rem' }}
-      >
-        ⚠️ Risk of lost funds: M-address and memo used together
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
+        <span aria-hidden="true">⚠️</span>
+        <span>{t.title}</span>
       </div>
-      <p className="bw-memo-conflict__body" style={{ margin: 0 }}>
-        Muxed (M…) addresses already contain a routing ID
-        {decoded ? (
-          <>
-            {' '}(<strong>{decoded.id}</strong>)
-          </>
-        ) : null}
-        . Many services ignore the memo <strong>“{memo.trim()}”</strong> or credit the
-        wrong account when both are sent. Use the standard G-address with your memo,
-        or remove the memo.
-      </p>
-
-      {onConvert && decoded && (
-        <button
-          type="button"
-          className="bw-memo-conflict__convert"
-          onClick={() => onConvert(decoded.baseAccount, decoded.id)}
+      <p style={{ margin: 0, fontSize: '14px' }}>{t.description}</p>
+      {memo ? (
+        <code
           style={{
-            marginTop: '0.75rem',
-            minHeight: '44px',
-            padding: '0.5rem 1rem',
-            border: '1px solid #991b1b',
-            borderRadius: '0.375rem',
-            backgroundColor: '#b91c1c',
-            color: '#ffffff',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            cursor: 'pointer',
+            fontSize: '12px',
+            wordBreak: 'break-all',
+            opacity: 0.9,
           }}
         >
-          Convert to standard G-address
-        </button>
-      )}
-
-      {onConvert && !decoded && (
-        <p
-          className="bw-memo-conflict__invalid"
-          style={{ margin: '0.5rem 0 0', fontStyle: 'italic' }}
-        >
-          This M-address could not be decoded, so it cannot be converted. Check it for typos.
-        </p>
-      )}
+          {memo}
+        </code>
+      ) : null}
+      <div style={{ display: 'flex', gap: '8px' }}>
+        {onConvert ? (
+          <button
+            type="button"
+            onClick={onConvert}
+            style={{
+              backgroundColor: 'var(--bw-danger-btn-bg)',
+              color: 'var(--bw-danger-btn-text)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px 12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {t.convert}
+          </button>
+        ) : null}
+        {onDismiss ? (
+          <button
+            type="button"
+            onClick={onDismiss}
+            style={{
+              backgroundColor: 'transparent',
+              color: 'var(--bw-danger-text)',
+              border: '1px solid var(--bw-danger-border)',
+              borderRadius: '6px',
+              padding: '6px 12px',
+              cursor: 'pointer',
+            }}
+          >
+            {t.dismiss}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
-};
+}
+
+export default MemoConflictWarning;
