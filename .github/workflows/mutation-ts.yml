@@ -17,11 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: pnpm
@@ -30,7 +30,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Cache Stryker incremental report
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: packages/core-ts/.stryker-tmp/incremental.json
           key: stryker-incremental-${{ github.ref_name }}-${{ hashFiles('packages/core-ts/src/**', 'packages/core-ts/stryker.config.mjs') }}
@@ -75,7 +75,7 @@ jobs:
 
       - name: Upload mutation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mutation-report-core-ts
           path: packages/core-ts/reports/mutation/
