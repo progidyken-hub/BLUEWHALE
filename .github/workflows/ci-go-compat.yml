@@ -28,7 +28,6 @@ jobs:
       fail-fast: false
       matrix:
         go-version:
-          - "1.21"
           - "1.22"
           - "1.23"
 
@@ -47,7 +46,7 @@ jobs:
       - name: Verify module graph (no unintended external dependencies)
         working-directory: packages/core-go
         env:
-          GOTOOLCHAIN: auto
+          GOTOOLCHAIN: local
         run: |
           echo "Module: $(go list -m)"
           go mod verify
@@ -55,17 +54,17 @@ jobs:
       - name: Build (vet + compile check)
         working-directory: packages/core-go
         env:
-          GOTOOLCHAIN: auto
+          GOTOOLCHAIN: local
         run: go build ./...
 
       - name: Run tests
         working-directory: packages/core-go
         env:
-          GOTOOLCHAIN: auto
+          GOTOOLCHAIN: local
         run: go test -v -count=1 ./...
 
       - name: Run tests with race detector
         working-directory: packages/core-go
         env:
-          GOTOOLCHAIN: auto
+          GOTOOLCHAIN: local
         run: go test -race -count=1 ./...
