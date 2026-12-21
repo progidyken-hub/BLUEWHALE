@@ -19,6 +19,9 @@ export const MIN_ADDRESS_LENGTH = 4;
  *   Non-strings and inputs shorter than {@link MIN_ADDRESS_LENGTH} fail with `INVALID_LENGTH`.
  */
 export function parse(address: string): ParseResult {
+  if (typeof address === "string" && /^[Ss][A-Za-z2-7]{55}$/.test(address.trim())) {
+    throw new AddressParseError("REJECTED_SEED_KEY", "[REDACTED]", "Use a public address instead of a secret seed");
+  }
   if (address.length > 1024) {
     throw new AddressParseError(
       "MAX_INPUT_EXCEEDED",

@@ -29,10 +29,11 @@ export class AddressParseError extends Error {
   readonly input: string;
 
   constructor(code: ErrorCode, input: string, message: string) {
-    super(sanitizeErrorMessage(message));
+    const containsSeed = /\b[Ss][A-Za-z2-7]{55}\b/;
+    super(containsSeed.test(message) ? "Use a public address instead of a secret seed" : sanitizeErrorMessage(message));
     this.name = "AddressParseError";
     this.code = code;
-    this.input = sanitizeErrorMessage(input);
+    this.input = containsSeed.test(input) ? "[REDACTED]" : sanitizeErrorMessage(input);
     Object.setPrototypeOf(this, AddressParseError.prototype);
   }
 

@@ -5,6 +5,7 @@
  * human-readable messages.
  */
 export enum BluewhaleErrorCode {
+  Unknown = "UNKNOWN",
   InvalidChecksum = "INVALID_CHECKSUM",
   UnknownAddressVersion = "UNKNOWN_ADDRESS_VERSION",
   MuxedMemoConflict = "MUXED_MEMO_CONFLICT",
@@ -55,6 +56,7 @@ export class MuxedMemoConflictError extends BluewhaleError {
  * Useful for reconstructing typed errors from a serialized code.
  */
 export const BluewhaleErrorCodes: Record<BluewhaleErrorCode, typeof BluewhaleError> = {
+  [BluewhaleErrorCode.Unknown]: BluewhaleError,
   [BluewhaleErrorCode.InvalidChecksum]: InvalidChecksumError,
   [BluewhaleErrorCode.UnknownAddressVersion]: UnknownAddressVersionError,
   [BluewhaleErrorCode.MuxedMemoConflict]: MuxedMemoConflictError,

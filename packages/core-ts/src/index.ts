@@ -26,3 +26,4 @@ export * from "./logger";
 export * from "./intern";
 export * from "./sep0029/types";
 export * from "./sep0029/resolver";
+export * from "./xdr/extract";

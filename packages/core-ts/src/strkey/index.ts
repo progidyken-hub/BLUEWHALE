@@ -159,3 +159,16 @@ export function encodeSeed(payload: Uint8Array): string {
 export function decodeSeed(seed: string): Uint8Array {
   return decodeCheck(VERSION_BYTE_SEED, sanitizeAddress(seed));
 }
+
+/** Identifies a checksum-valid Stellar seed without retaining decoded bytes. */
+export function isSecretSeedLike(input: string): boolean {
+  const candidate = input.trim();
+  if (!/^[Ss][A-Za-z2-7]{55}$/.test(candidate)) return false;
+  const bytes = base32Decode(candidate.toUpperCase());
+  try {
+    const checksum = bytes[33] | (bytes[34] << 8);
+    return bytes[0] === VERSION_BYTE_SEED && crc16xmodem(bytes.subarray(0, 33)) === checksum;
+  } finally {
+    bytes.fill(0);
+  }
+}
