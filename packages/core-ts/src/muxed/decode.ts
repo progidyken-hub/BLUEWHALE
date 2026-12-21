@@ -30,3 +30,18 @@ export function decodeMuxed(mAddress: string): { baseG: string; id: bigint } {
     id: BigInt(muxed.id()),
   };
 }
+
+/** Decode a muxed address without throwing, with a decimal ID for JSON use. */
+export function tryDecodeMuxed(address: string):
+  | { ok: true; baseG: string; id: string }
+  | { ok: false; code: "INVALID_LENGTH" | "INVALID_MUXED_ADDRESS" } {
+  try {
+    const { baseG, id } = decodeMuxed(address);
+    return { ok: true, baseG, id: id.toString() };
+  } catch (error) {
+    const code = error instanceof AddressParseError && error.code === "INVALID_LENGTH"
+      ? "INVALID_LENGTH"
+      : "INVALID_MUXED_ADDRESS";
+    return { ok: false, code };
+  }
+}
