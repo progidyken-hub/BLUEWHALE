@@ -70,6 +70,7 @@ export const TruncatedAddress: React.FC<TruncatedAddressProps> = ({
         aria-expanded={tooltipVisible}
         aria-describedby={tooltipVisible ? tooltipId : undefined}
         className="bw-truncated-address__trigger"
+        dir="ltr"
         onMouseEnter={() => {
           setDismissed(false);
           setHovered(true);

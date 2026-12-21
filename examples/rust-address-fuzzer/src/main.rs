@@ -6,6 +6,7 @@ mod report;
 use std::any::Any;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use clap::Parser as ClapParser;
 use prism_core::address::AddressKind;
@@ -22,16 +23,24 @@ const FINDINGS_DIR: &str = "findings";
 )]
 struct Cli {
     /// Generate N valid seeds, mutate each one, and parse each mutation
-    #[arg(long, value_name = "N", conflicts_with_all = ["corpus", "stdin_mode"])]
+    #[arg(long, value_name = "N", conflicts_with_all = ["corpus", "stdin_mode", "replay"])]
     random: Option<usize>,
 
     /// Read newline-delimited inputs from FILE
-    #[arg(long, value_name = "FILE", conflicts_with_all = ["random", "stdin_mode"])]
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["random", "stdin_mode", "replay"])]
     corpus: Option<PathBuf>,
 
     /// Read newline-delimited inputs from stdin
-    #[arg(long = "stdin", conflicts_with_all = ["random", "corpus"])]
+    #[arg(long = "stdin", conflicts_with_all = ["random", "corpus", "replay"])]
     stdin_mode: bool,
+
+    /// Replay previously recorded findings from DIR
+    #[arg(long, value_name = "DIR", conflicts_with_all = ["random", "corpus", "stdin_mode"])]
+    replay: Option<PathBuf>,
+
+    /// Stop fuzzing after this many seconds
+    #[arg(long, value_name = "SECONDS")]
+    time_limit: Option<u64>,
 
     /// Fix the PRNG seed for reproducible runs
     #[arg(long, value_name = "U64")]
@@ -58,14 +67,23 @@ struct Stats {
 fn main() {
     let cli = Cli::parse();
 
-    if cli.random.is_none() && cli.corpus.is_none() && !cli.stdin_mode {
-        eprintln!("error: specify one of --random <N>, --corpus <FILE>, or --stdin");
+    if cli.random.is_none()
+        && cli.corpus.is_none()
+        && !cli.stdin_mode
+        && cli.replay.is_none()
+    {
+        eprintln!(
+            "error: specify one of --random <N>, --corpus <FILE>, --stdin, or --replay <DIR>"
+        );
         std::process::exit(2);
     }
 
     let seed = cli.seed.unwrap_or_else(|| rand::thread_rng().gen());
     let mut rng = StdRng::seed_from_u64(seed);
     let findings_dir = Path::new(FINDINGS_DIR);
+    let deadline = cli
+        .time_limit
+        .map(|seconds| Instant::now() + Duration::from_secs(seconds));
 
     if cli.verbose {
         eprintln!("PRNG seed: {seed}");
@@ -73,11 +91,33 @@ fn main() {
 
     let mut stats = if let Some(n) = cli.random {
         let max = cli.max_iterations.unwrap_or(n).min(n);
-        run_random(&mut rng, max, seed, cli.verbose, findings_dir)
+        run_random(
+            &mut rng,
+            max,
+            seed,
+            cli.verbose,
+            findings_dir,
+            deadline,
+        )
     } else if let Some(path) = cli.corpus {
-        run_corpus(&path, cli.verbose, cli.max_iterations, seed, findings_dir)
+        run_corpus(
+            &path,
+            cli.verbose,
+            cli.max_iterations,
+            seed,
+            findings_dir,
+            deadline,
+        )
+    } else if let Some(dir) = cli.replay {
+        run_replay(&dir, cli.verbose, cli.max_iterations, seed, findings_dir)
     } else {
-        run_stdin(cli.verbose, cli.max_iterations, seed, findings_dir)
+        run_stdin(
+            cli.verbose,
+            cli.max_iterations,
+            seed,
+            findings_dir,
+            deadline,
+        )
     };
 
     stats.report.inputs_run = stats.total;
@@ -95,9 +135,23 @@ fn main() {
     }
 }
 
-fn run_random(rng: &mut StdRng, n: usize, seed: u64, verbose: bool, findings_dir: &Path) -> Stats {
+fn deadline_reached(deadline: Option<Instant>) -> bool {
+    deadline.is_some_and(|deadline| Instant::now() >= deadline)
+}
+
+fn run_random(
+    rng: &mut StdRng,
+    n: usize,
+    seed: u64,
+    verbose: bool,
+    findings_dir: &Path,
+    deadline: Option<Instant>,
+) -> Stats {
     let mut stats = Stats::default();
     for iteration in 0..n {
+        if deadline_reached(deadline) {
+            break;
+        }
         let kind = match iteration % 3 {
             0 => AddressKind::G,
             1 => AddressKind::M,
@@ -139,6 +193,7 @@ fn run_corpus(
     max_iters: Option<usize>,
     seed: u64,
     findings_dir: &Path,
+    deadline: Option<Instant>,
 ) -> Stats {
     let file = std::fs::File::open(path).unwrap_or_else(|error| {
         eprintln!("error: cannot open corpus file {}: {error}", path.display());
@@ -146,7 +201,7 @@ fn run_corpus(
     });
     let mut stats = Stats::default();
     for (iteration, line) in io::BufReader::new(file).lines().enumerate() {
-        if max_iters.is_some_and(|max| iteration >= max) {
+        if max_iters.is_some_and(|max| iteration >= max) || deadline_reached(deadline) {
             break;
         }
         fuzz_one(
@@ -162,10 +217,55 @@ fn run_corpus(
     stats
 }
 
-fn run_stdin(verbose: bool, max_iters: Option<usize>, seed: u64, findings_dir: &Path) -> Stats {
+fn run_replay(
+    dir: &Path,
+    verbose: bool,
+    max_iters: Option<usize>,
+    seed: u64,
+    findings_dir: &Path,
+) -> Stats {
+    let entries = std::fs::read_dir(dir).unwrap_or_else(|error| {
+        eprintln!("error: cannot read replay directory {}: {error}", dir.display());
+        std::process::exit(2);
+    });
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.is_file())
+        .collect();
+    files.sort();
+
+    let mut stats = Stats::default();
+    for (iteration, path) in files.iter().enumerate() {
+        if max_iters.is_some_and(|max| iteration >= max) {
+            break;
+        }
+        let input = std::fs::read_to_string(path).unwrap_or_else(|error| {
+            eprintln!("error: cannot read replay file {}: {error}", path.display());
+            std::process::exit(2);
+        });
+        fuzz_one(
+            input.trim_end_matches(['\r', '\n']),
+            "replay",
+            iteration,
+            seed,
+            verbose,
+            &mut stats,
+            findings_dir,
+        );
+    }
+    stats
+}
+
+fn run_stdin(
+    verbose: bool,
+    max_iters: Option<usize>,
+    seed: u64,
+    findings_dir: &Path,
+    deadline: Option<Instant>,
+) -> Stats {
     let mut stats = Stats::default();
     for (iteration, line) in io::stdin().lock().lines().enumerate() {
-        if max_iters.is_some_and(|max| iteration >= max) {
+        if max_iters.is_some_and(|max| iteration >= max) || deadline_reached(deadline) {
             break;
         }
         fuzz_one(
@@ -250,5 +350,37 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
         (*message).to_owned()
     } else {
         "unknown panic payload".to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_time_limit_flag() {
+        let cli = Cli::try_parse_from(["rust-address-fuzzer", "--random", "1000", "--time-limit", "5"])
+            .expect("time-limit flag should parse");
+        assert_eq!(cli.random, Some(1000));
+        assert_eq!(cli.time_limit, Some(5));
+    }
+
+    #[test]
+    fn parses_replay_flag() {
+        let cli = Cli::try_parse_from(["rust-address-fuzzer", "--replay", "findings/"])
+            .expect("replay flag should parse");
+        assert_eq!(cli.replay, Some(PathBuf::from("findings/")));
+    }
+
+    #[test]
+    fn replay_conflicts_with_random() {
+        assert!(Cli::try_parse_from([
+            "rust-address-fuzzer",
+            "--random",
+            "10",
+            "--replay",
+            "findings/"
+        ])
+        .is_err());
     }
 }
