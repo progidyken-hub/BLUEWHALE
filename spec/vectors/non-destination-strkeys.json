@@ -1,0 +1,86 @@
+{
+  "$schema": "../schema/vectors.schema.json",
+  "description": "Synthetically generated, checksum-valid SEP-0023 StrKeys for non-destination prefixes (S, T, X, P, L). These MUST be rejected as deposit destinations with UNKNOWN_PREFIX. Secret seeds (S...) MUST NEVER be reflected verbatim in SDK error messages.",
+  "vectors": [
+    {
+      "id": "non-dest-strkey-secret-seed-S",
+      "prefix": "S",
+      "strkey": "SBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN",
+      "mustNotReflectInput": true,
+      "expected": {
+        "decodeStrKey": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        },
+        "extractRouting": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        }
+      }
+    },
+    {
+      "id": "non-dest-strkey-pre-auth-tx-T",
+      "prefix": "T",
+      "strkey": "TBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN",
+      "mustNotReflectInput": false,
+      "expected": {
+        "decodeStrKey": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        },
+        "extractRouting": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        }
+      }
+    },
+    {
+      "id": "non-dest-strkey-sha256-hash-X",
+      "prefix": "X",
+      "strkey": "XBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN",
+      "mustNotReflectInput": false,
+      "expected": {
+        "decodeStrKey": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        },
+        "extractRouting": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        }
+      }
+    },
+    {
+      "id": "non-dest-strkey-signed-payload-P",
+      "prefix": "P",
+      "strkey": "PBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN",
+      "mustNotReflectInput": false,
+      "expected": {
+        "decodeStrKey": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        },
+        "extractRouting": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        }
+      }
+    },
+    {
+      "id": "non-dest-strkey-liquidity-pool-L",
+      "prefix": "L",
+      "strkey": "LBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN",
+      "mustNotReflectInput": false,
+      "expected": {
+        "decodeStrKey": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        },
+        "extractRouting": {
+          "ok": false,
+          "error": "UNKNOWN_PREFIX"
+        }
+      }
+    }
+  ]
+}
