@@ -1,10 +1,23 @@
 {
   "name": "bluewhale",
   "version": "0.1.0",
-  "description": "Bluewhale – monorepo",
+  "description": "Bluewhale \u2013 monorepo",
   "private": true,
   "packageManager": "pnpm@9.15.9",
   "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm test:ts && pnpm test:ui",
+    "test:ts": "pnpm -r --if-present test",
+    "test:ui": "pnpm --filter ui test",
+    "test:go": "go test ./...",
+    "test:dart": "dart test",
+    "spec:validate": "node spec/validate.js",
+    "spec:check-sync": "node scripts/check-vectors-sync.js",
+    "spec:check-canonical": "node scripts/check-canonical-json.js",
+    "spec:check-regex": "node scripts/check-regex-spec.js",
+    "parity:matrix": "node scripts/parity-matrix.js",
+    "conformance": "node scripts/conformance.js",
+    "verify:all": "pnpm spec:validate && pnpm spec:check-sync && pnpm spec:check-canonical && pnpm spec:check-regex && pnpm test",
     "preinstall": "npx only-allow pnpm"
   }
 }

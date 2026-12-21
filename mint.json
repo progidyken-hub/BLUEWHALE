@@ -60,6 +60,7 @@
         "docs/guides/qr-and-deeplink-routing",
         "docs/guides/cli-debugging",
         "docs/guides/deposit-quarantine-runbook",
+        "docs/guides/sep0029-memo-requirements",
         "docs/guides/conformance"
       ]
     },

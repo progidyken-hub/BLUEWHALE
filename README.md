@@ -31,6 +31,7 @@
 
 For full technical specifications, architecture deep-dives, and API references, visit our [Live Documentation](https://bluewhale.mintlify.app/docs/introduction).
 
+- **[Architecture Overview](ARCHITECTURE.md)**: Map of packages, spec contracts, conformance runner, and example apps.
 - **[Quickstart](https://bluewhale.mintlify.app/docs/quickstart)**: Get running in under 60 seconds.
 - **[Routing Logic](https://bluewhale.mintlify.app/docs/concepts/routing-logic)**: Complete reference of all routing scenarios.
 - **[Deposit routing state machine](spec/routing-state-machine.md)**: Decision points for reconciling a memo with a muxed address.

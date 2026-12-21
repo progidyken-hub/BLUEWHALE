@@ -13,10 +13,16 @@ We welcome contributions! As a multi-language project, there are several ways to
     Add new test cases to `spec/vectors.json`.
   </Step>
   <Step title="Running the Full Suite">
-    Verify all implementations:
-    - **TypeScript**: `pnpm test`
-    - **Go**: `go test ./...`
-    - **Dart**: `dart test`
+    Run the unified root scripts from the repository root:
+    - **Spec validation**: `pnpm spec:validate`
+    - **Spec sync / canonical / regex checks**: `pnpm spec:check-sync`, `pnpm spec:check-canonical`, `pnpm spec:check-regex`
+    - **TypeScript**: `pnpm test:ts`
+    - **UI**: `pnpm test:ui`
+    - **Go**: `pnpm test:go`
+    - **Dart**: `pnpm test:dart`
+    - **Parity matrix**: `pnpm parity:matrix`
+    - **Conformance**: `pnpm conformance`
+    - **Everything**: `pnpm verify:all`
     - **Go Fuzzing**: `go test -fuzz=FuzzExtractRouting`
   </Step>
   <Step title="Changeset Workflow">

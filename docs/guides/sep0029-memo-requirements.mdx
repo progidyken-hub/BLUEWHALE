@@ -1,0 +1,131 @@
+---
+title: "SEP-0029 Memo Requirements"
+description: "Combining Horizon config.memo_required with stellar.toml MEMO_REQUIRED_ACCOUNTS safely."
+icon: "list-check"
+---
+
+SEP-0029 lets an account declare that senders **must** attach a memo. There are
+two independent sources for that declaration, and integrators frequently
+confuse them:
+
+| Source | Where it lives | Who sets it |
+|---|---|---|
+| On-chain flag | Horizon account data entry `config.memo_required` | The account itself |
+| Off-chain list | `MEMO_REQUIRED_ACCOUNTS` in the issuer's `stellar.toml` | The anchor / issuer |
+
+Bluewhale's optional SEP-0029 check consults **both**. This guide explains how
+they differ, how to configure the caches in each SDK, and how to harden the
+outbound `stellar.toml` fetch against SSRF.
+
+## On-chain: Horizon `config.memo_required`
+
+An account opts in by writing a data entry named `config.memo_required` with
+value `1` (or `true`). Read it from Horizon:
+
+```http
+GET /accounts/{account_id}/data/config.memo_required
+```
+
+A `404` means the account has **not** opted in. Any other error means the
+lookup failed — see [Graceful degradation](#graceful-degradation).
+
+## Off-chain: `stellar.toml` `MEMO_REQUIRED_ACCOUNTS`
+
+Anchors publish a list of accounts that require memos in their `stellar.toml`:
+
+```toml
+MEMO_REQUIRED_ACCOUNTS = [
+  "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+]
+```
+
+The file is fetched from `https://<home_domain>/.well-known/stellar.toml`. The
+`home_domain` comes from the destination account's `home_domain` field on
+Horizon, so **the URL is attacker-influenced** — treat it as untrusted input.
+
+## Production configuration
+
+### TypeScript — `StellarTomlCache`
+
+```ts
+import { StellarTomlCache, extractRoutingAsync } from "@bluewhale/core-ts";
+
+const cache = new StellarTomlCache({
+  ttlMs: 5 * 60 * 1000,        // honor Cache-Control, capped at 5 min
+  maxEntries: 500,             // bound memory
+  timeoutMs: 2_000,            // per-fetch timeout
+  allowPrivateIps: false,      // SSRF hardening (default)
+});
+
+const result = await extractRoutingAsync(tx, {
+  fetchMemoRequirement: (accountId) => cache.isMemoRequired(accountId),
+});
+```
+
+### Go — `sep0029.Client`
+
+```go
+client := sep0029.NewClient(sep0029.Options{
+    TTL:             5 * time.Minute,
+    MaxEntries:      500,
+    Timeout:         2 * time.Second,
+    AllowPrivateIPs: false,
+})
+
+res, err := bluewhale.ExtractRoutingWithMemoRequirement(tx, client.IsMemoRequired)
+```
+
+### Dart — `Sep29Resolver`
+
+```dart
+final resolver = Sep29Resolver(
+  ttl: const Duration(minutes: 5),
+  maxEntries: 500,
+  timeout: const Duration(seconds: 2),
+  allowPrivateIps: false,
+);
+
+final result = await extractRoutingAsync(
+  tx,
+  fetchMemoRequirement: resolver.isMemoRequired,
+);
+```
+
+## SSRF threat mitigations
+
+Because `home_domain` is attacker-controlled, a naive fetch lets an attacker
+point your server at internal infrastructure. All three SDKs apply the same
+defaults:
+
+- **HTTPS only.** Plain `http://` and non-standard schemes are rejected.
+- **Private IP blocking.** Resolved addresses in loopback, link-local,
+  RFC1918, CGNAT and IPv6 ULA ranges are refused (`allowPrivateIps: false`).
+- **DNS rebinding protection.** The IP is validated *after* resolution and the
+  connection is pinned to that IP.
+- **Redirects disabled.** A `3xx` response is not followed.
+- **Response size cap.** Bodies larger than 512 KiB are rejected.
+- **Timeout.** Every fetch is bounded by `timeoutMs`.
+
+Do not set `allowPrivateIps: true` in production. It exists only for local
+testing against a mock anchor.
+
+## `Cache-Control` semantics
+
+The caches honor the anchor's `Cache-Control: max-age` header, clamped to
+`ttlMs`. A missing or invalid header falls back to `ttlMs`. `no-store` is
+respected and the entry is not cached. Entries are evicted LRU once
+`maxEntries` is reached.
+
+## Graceful degradation
+
+<Warning>
+  The SEP-0029 check **fails open**. If Horizon or the anchor's `stellar.toml`
+  is unreachable, times out, or returns an error, the result is returned
+  **without** `MISSING_REQUIRED_MEMO`. A Horizon outage looks identical to
+  "no memo required".
+</Warning>
+
+Treat `routingSource: none` on a pooled account as unroutable *whether or not*
+the warning is present, and quarantine those deposits for manual review. See
+[MISSING_REQUIRED_MEMO and SEP-0029](/docs/concepts/warning-system#missing-required-memo-and-sep-0029)
+and the [Threat Model](/docs/concepts/threat-model) for the full attack surface.

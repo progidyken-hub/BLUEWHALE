@@ -19,7 +19,7 @@ First off, thank you for considering contributing to Bluewhale! It's people like
 ### Adding Spec Vectors
 The most impactful way to contribute is by adding new test vectors to `spec/vectors.json`. If you find an edge case or a tricky address format, follow these steps:
 1. Add the case to `spec/vectors.json`.
-2. Run `node spec/validate.js` to ensure it meets the schema.
+2. Run `pnpm spec:validate` to ensure it meets the schema.
 3. Update the TypeScript, Go, and Dart implementations to pass the new vector.
 
 ### Reporting Bugs
@@ -34,7 +34,7 @@ The most impactful way to contribute is by adding new test vectors to `spec/vect
 1. Fork the repo and create your branch from `main`.
 2. If you've added code that should be tested, add tests.
 3. If you've changed APIs, update the documentation.
-4. Ensure the test suite passes (`pnpm test`, `go test ./...`, `dart test`).
+4. Ensure the test suite passes (`pnpm test`, `pnpm test:go`, `pnpm test:dart`).
 5. Follow the [Commit Message Convention](#commit-message-convention).
 6. Run `pnpm changeset` to document your changes before opening a PR.
 
@@ -47,13 +47,33 @@ The most impactful way to contribute is by adding new test vectors to `spec/vect
 pnpm install
 
 # Run the spec validator
-node spec/validate.js
+pnpm spec:validate
 
 # Run tests across all packages
 pnpm test                                  # TypeScript
-cd packages/core-go && go test ./...       # Go
-cd packages/core-dart && dart test         # Dart
+pnpm test:go                               # Go
+pnpm test:dart                             # Dart
 ```
+
+### Unified root scripts
+
+The root `package.json` exposes self-documenting scripts for the common monorepo workflows:
+
+| Script                     | Purpose                                              |
+| -------------------------- | ---------------------------------------------------- |
+| `pnpm build`               | Build all workspace packages                        |
+| `pnpm test`                | Run the full test suite                              |
+| `pnpm test:ts`             | Run TypeScript tests                                 |
+| `pnpm test:ui`             | Run UI tests                                         |
+| `pnpm test:go`             | Run Go tests                                         |
+| `pnpm test:dart`           | Run Dart tests                                       |
+| `pnpm spec:validate`       | Validate `spec/vectors.json` against the schema      |
+| `pnpm spec:check-sync`     | Check that spec vectors are in sync                  |
+| `pnpm spec:check-canonical`| Check canonical JSON output                          |
+| `pnpm spec:check-regex`    | Check regex spec compliance                          |
+| `pnpm parity:matrix`       | Run the cross-language parity matrix                 |
+| `pnpm conformance`         | Run the conformance runner                           |
+| `pnpm verify:all`          | Run all verification checks end-to-end               |
 
 ---
 
