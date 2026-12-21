@@ -22,3 +22,19 @@ export interface ParsedResult {
   memo?: Memo;
   warnings: Warning[];
 }
+
+export interface DepositDestination {
+  address: string;
+  baseG?: string;
+  muxedId?: bigint;
+  memo?: string;
+  memoType?: "text" | "id" | "hash" | "return";
+  route?: DepositRoute[];
+}
+
+export interface DepositRoute {
+  anchorId: string;
+  memo?: string;
+  memoType?: "text" | "id" | "hash" | "return";
+  route?: DepositRoute[];
+}

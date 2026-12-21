@@ -50,14 +50,14 @@ export class ExtractRoutingError extends Error {
 }
 
 /**
- * Type guard: true when the string is structurally routable (a G or M
+ * Type guard: true when the string is checksum verified and routable (a G or M
  * Stellar address). Only G-addresses and M-addresses are valid routing
  * targets. Never throws — non-strings and empty input return false.
  */
 export function isRoutableAddress(address: unknown): address is string {
   if (typeof address !== "string") return false;
-  const prefix = address.trim()[0]?.toUpperCase();
-  return prefix === "G" || prefix === "M";
+  const kind = detect(address.trim());
+  return kind === "G" || kind === "M";
 }
 
 /**
