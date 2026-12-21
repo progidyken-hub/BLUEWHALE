@@ -37,6 +37,7 @@ For full technical specifications, architecture deep-dives, and API references, 
 - **[Common Mistakes](https://bluewhale.mintlify.app/docs/common-mistakes)**: Avoid the 6 most common integration pitfalls.
 - **[Language Guides](https://bluewhale.mintlify.app/docs/guides/go-deposit-routing)**: Specialized guides for Go, TypeScript, and Flutter.
 - **[React UI Guide](https://bluewhale.mintlify.app/docs/guides/react-address-input)**: Drop-in address input components for React apps.
+- **[CLI Debugging Guide](https://bluewhale.mintlify.app/docs/guides/cli-debugging)**: Test destinations, memos, and SEP-0007 URIs from the terminal with `stellar-route`.
 
 ## Packages
 
@@ -68,6 +69,21 @@ const result = extractRouting({
 console.log(result.address); // "GA7Q..."
 console.log(result.routingId); // "123"
 ```
+
+## CLI Quickstart
+
+`@redishfish/bluewhale-core` ships the `stellar-route` CLI for debugging destinations, memos, and SEP-0007 URIs straight from your terminal.
+
+```bash
+# Run without installing
+npx @redishfish/bluewhale-core --dest GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLT7AV7Y6S33Z6S3CHBAAAAAA --memo 123 --type MEMO_ID
+
+# Or install globally
+npm install -g @redishfish/bluewhale-core
+stellar-route --dest GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLT7AV7Y6S33Z6S3CHBAAAAAA --memo 123 --type MEMO_ID
+```
+
+See the [CLI Debugging Guide](https://bluewhale.mintlify.app/docs/guides/cli-debugging) for all flags (`--dest`, `--memo`, `--type`, `--uri`, `--stdin`, `--strict`), sample JSON output, exit codes, and CI pipeline recipes.
 
 ## React UI Components
 

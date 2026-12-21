@@ -1,0 +1,237 @@
+---
+title: React UI Components
+description: API reference for @redishfish/bluewhale React UI components, hooks, theming, i18n, and accessibility.
+---
+
+# React UI Components
+
+`@redishfish/bluewhale` ships a set of accessible React components and hooks for building Stellar address and memo forms. This reference covers every export from `packages/bluewhale/src/index.ts`, the CSS custom properties in `src/styles/theme.css`, locale/translation customization, React Hook Form integration, and WCAG 2.2 AA behavior.
+
+## Installation
+
+```bash
+npm install @redishfish/bluewhale
+```
+
+Import the theme stylesheet once at your app entry point:
+
+```tsx
+import '@redishfish/bluewhale/styles/theme.css';
+```
+
+## Exports
+
+| Export | Kind | Description |
+| --- | --- | --- |
+| `MemoField` | Component | Accessible memo input with validation and conflict feedback. |
+| `MemoConflictWarning` | Component | Inline warning shown when a memo conflicts with another transaction. |
+| `TypeBadge` | Component | Badge indicating the detected address/type. |
+| `WarningList` | Component | List of validation warnings with `aria-live` announcements. |
+| `TruncatedAddress` | Component | Displays a shortened address with a copyable full value. |
+| `useBluewhaleValidation` | Hook | Validation state and helpers for address/memo fields. |
+
+## `MemoField`
+
+Renders a labeled memo input with validation messaging.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | `string` | — | Controlled memo value. |
+| `onChange` | `(value: string) => void` | — | Called when the memo changes. |
+| `label` | `string` | `"Memo"` | Input label. |
+| `maxLength` | `number` | `28` | Maximum memo length. |
+| `error` | `string` | — | External error message to display. |
+| `disabled` | `boolean` | `false` | Disables the input. |
+| `locale` | `string` | `"en"` | Locale key for built-in strings. |
+| `translations` | `Record<string, string>` | — | Overrides for built-in strings. |
+
+```tsx
+import { MemoField } from '@redishfish/bluewhale';
+
+export function Example() {
+  const [memo, setMemo] = React.useState('');
+  return <MemoField value={memo} onChange={setMemo} maxLength={28} />;
+}
+```
+
+## `MemoConflictWarning`
+
+Displays a warning when a memo conflicts with another transaction.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `conflict` | `boolean` | `false` | Whether a conflict is active. |
+| `message` | `string` | — | Custom warning text. |
+| `onDismiss` | `() => void` | — | Called when the warning is dismissed. |
+| `locale` | `string` | `"en"` | Locale key for built-in strings. |
+| `translations` | `Record<string, string>` | — | Overrides for built-in strings. |
+
+```tsx
+import { MemoConflictWarning } from '@redishfish/bluewhale';
+
+<MemoConflictWarning conflict={hasConflict} onDismiss={() => setHasConflict(false)} />;
+```
+
+## `TypeBadge`
+
+Shows the detected address or memo type.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `type` | `string` | — | Type label to display. |
+| `variant` | `"default" \| "warning" \| "success"` | `"default"` | Visual variant. |
+| `className` | `string` | — | Additional class names. |
+
+```tsx
+import { TypeBadge } from '@redishfish/bluewhale';
+
+<TypeBadge type="muxed" variant="success" />;
+```
+
+## `WarningList`
+
+Renders a list of validation warnings and announces changes via `aria-live`.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `warnings` | `string[]` | `[]` | Warning messages to render. |
+| `title` | `string` | — | Optional list heading. |
+| `locale` | `string` | `"en"` | Locale key for built-in strings. |
+| `translations` | `Record<string, string>` | — | Overrides for built-in strings. |
+
+```tsx
+import { WarningList } from '@redishfish/bluewhale';
+
+<WarningList warnings={['Memo exceeds recommended length']} />;
+```
+
+## `TruncatedAddress`
+
+Displays a shortened address with the full value available to assistive tech and copy actions.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `address` | `string` | — | Full address value. |
+| `startChars` | `number` | `4` | Leading characters to keep. |
+| `endChars` | `number` | `4` | Trailing characters to keep. |
+| `copyable` | `boolean` | `true` | Show a copy button. |
+| `className` | `string` | — | Additional class names. |
+
+```tsx
+import { TruncatedAddress } from '@redishfish/bluewhale';
+
+<TruncatedAddress address="GABC...XYZ" startChars={4} endChars={4} />;
+```
+
+## `useBluewhaleValidation`
+
+Hook that returns validation state and helpers for address and memo fields.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `address` | `string` | — | Address to validate. |
+| `memo` | `string` | — | Memo to validate. |
+| `maxMemoLength` | `number` | `28` | Maximum memo length. |
+| `locale` | `string` | `"en"` | Locale key for messages. |
+| `translations` | `Record<string, string>` | — | Overrides for built-in strings. |
+
+Returns `{ valid, errors, warnings, validate }`.
+
+```tsx
+import { useBluewhaleValidation } from '@redishfish/bluewhale';
+
+const { valid, errors, warnings } = useBluewhaleValidation({
+  address,
+  memo,
+  maxMemoLength: 28,
+});
+```
+
+## Theming
+
+All visual tokens are CSS custom properties defined in `src/styles/theme.css`. Override them on `:root` or a scoped container.
+
+| Variable | Light default | Dark default | Description |
+| --- | --- | --- | --- |
+| `--bw-color-bg` | `#ffffff` | `#0b0f14` | Component background. |
+| `--bw-color-surface` | `#f6f8fa` | `#161b22` | Elevated surface background. |
+| `--bw-color-text` | `#1f2328` | `#e6edf3` | Primary text color. |
+| `--bw-color-muted` | `#57606a` | `#8b949e` | Secondary text color. |
+| `--bw-color-border` | `#d0d7de` | `#30363d` | Border color. |
+| `--bw-color-primary` | `#0969da` | `#58a6ff` | Primary accent. |
+| `--bw-color-warning` | `#9a6700` | `#d29922` | Warning accent. |
+| `--bw-color-danger` | `#cf222e` | `#f85149` | Error accent. |
+| `--bw-color-success` | `#1a7f37` | `#3fb950` | Success accent. |
+| `--bw-focus-ring` | `#0969da` | `#58a6ff` | Focus ring color. |
+| `--bw-radius` | `6px` | `6px` | Corner radius. |
+| `--bw-touch-target` | `44px` | `44px` | Minimum interactive target size. |
+
+### Override recipe
+
+```css
+:root {
+  --bw-color-primary: #7c3aed;
+  --bw-radius: 10px;
+}
+```
+
+### Dark mode setup
+
+Dark tokens are applied automatically when the user prefers dark mode. To force a theme, set `data-theme` on a container:
+
+```html
+<div data-theme="dark">
+  <!-- components -->
+</div>
+```
+
+```css
+[data-theme='dark'] {
+  --bw-color-bg: #0b0f14;
+  --bw-color-text: #e6edf3;
+}
+```
+
+## Localization
+
+Components accept `locale` and `translations` props. `locale` selects a built-in locale; `translations` overrides individual strings.
+
+```tsx
+<MemoField
+  value={memo}
+  onChange={setMemo}
+  locale="es"
+  translations={{ label: 'Nota' }}
+/>
+```
+
+## React Hook Form integration
+
+```tsx
+import { useForm } from 'react-hook-form';
+import { MemoField, useBluewhaleValidation } from '@redishfish/bluewhale';
+
+export function MemoForm() {
+  const { register, watch, setValue } = useForm<{ memo: string }>();
+  const memo = watch('memo') ?? '';
+  const { errors } = useBluewhaleValidation({ memo });
+
+  return (
+    <form>
+      <input type="hidden" {...register('memo')} />
+      <MemoField
+        value={memo}
+        onChange={(value) => setValue('memo', value)}
+        error={errors[0]}
+      />
+    </form>
+  );
+}
+```
+
+## Accessibility (WCAG 2.2 AA)
+
+- **Focus visibility**: `focusRing.ts` provides a contrast ratio helper used to ensure focus indicators meet WCAG 2.2 AA contrast requirements against adjacent colors.
+- **Live announcements**: `WarningList` and validation messages use `aria-live` regions so screen readers announce changes without moving focus.
+- **Touch targets**: interactive controls honor `--bw-touch-target` (`44px`) to meet minimum target size requirements.
+- **Tooltip dismissal**: tooltips close on `Escape` and restore focus to the trigger element.
