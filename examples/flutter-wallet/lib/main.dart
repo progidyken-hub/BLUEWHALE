@@ -16,10 +16,21 @@ class DepositWalletApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+      ),
+      themeMode: ThemeMode.system,
       home: const DepositScreen(),
     );
   }
 }
+
+/// The two input modes on the deposit screen.
+enum _InputMode { manual, uri }
 
 class DepositScreen extends StatefulWidget {
   const DepositScreen({super.key});
@@ -29,23 +40,39 @@ class DepositScreen extends StatefulWidget {
 }
 
 class _DepositScreenState extends State<DepositScreen> {
+  // Input mode toggle
+  _InputMode _inputMode = _InputMode.manual;
+
+  // Manual-mode controllers
   final _addressController = TextEditingController();
   final _memoController = TextEditingController();
   String _selectedMemoType = 'id';
+
+  // URI-mode controller
+  final _uriController = TextEditingController();
+
+  // Shared result state
   RoutingResult? _routingResult;
   String? _errorMessage;
+
+  // Extra state from URI mode
+  Sep7PayParams? _uriParams;
 
   @override
   void dispose() {
     _addressController.dispose();
     _memoController.dispose();
+    _uriController.dispose();
     super.dispose();
   }
 
-  void _analyzeAddress() {
+  // ── analysis ─────────────────────────────────────────────────────────────
+
+  void _analyzeManual() {
     setState(() {
       _errorMessage = null;
       _routingResult = null;
+      _uriParams = null;
 
       final address = _addressController.text.trim();
       if (address.isEmpty) {
@@ -53,17 +80,71 @@ class _DepositScreenState extends State<DepositScreen> {
         return;
       }
 
-      try {
-        _routingResult = extractRoutingSync(RoutingInput(
-          destination: address,
-          memoType: _memoController.text.isNotEmpty ? _selectedMemoType : null,
-          memoValue: _memoController.text.isNotEmpty ? _memoController.text : null,
-        ));
-      } catch (e) {
-        _errorMessage = 'Error: $e';
-      }
+      _routingResult = extractRoutingSync(RoutingInput(
+        destination: address,
+        memoType:
+            _memoController.text.isNotEmpty ? _selectedMemoType : 'none',
+        memoValue:
+            _memoController.text.isNotEmpty ? _memoController.text : null,
+      ));
     });
   }
+
+  void _analyzeUri() {
+    setState(() {
+      _errorMessage = null;
+      _routingResult = null;
+      _uriParams = null;
+
+      final raw = _uriController.text.trim();
+      if (raw.isEmpty) {
+        _errorMessage = 'Please paste a web+stellar:pay URI';
+        return;
+      }
+
+      final uriResult = extractRoutingFromUriString(raw);
+      if (!uriResult.isSuccess) {
+        _errorMessage =
+            '${uriResult.errorCode!.name}: ${uriResult.errorMessage}';
+        return;
+      }
+
+      _routingResult = uriResult.routing;
+      _uriParams = uriResult.params;
+    });
+  }
+
+  // ── M-address conversion ─────────────────────────────────────────────────
+
+  /// Returns the base G-address from the routing result when an M-address
+  /// was used (conflict or not), sourced from [RoutingResult.destinationBaseAccount].
+  String? get _muxedBaseG {
+    if (_routingResult == null) return null;
+    // destinationBaseAccount is set for both pure M-address routing and
+    // M-address + memo conflict cases.
+    if (!_hasMuxedMemoConflict) return null;
+    return _routingResult!.destinationBaseAccount;
+  }
+
+  /// True when an M-address + memo conflict warning is present.
+  bool get _hasMuxedMemoConflict {
+    if (_routingResult == null) return false;
+    return _routingResult!.warnings.any(
+      (w) =>
+          w.code == WarningCode.memoIgnoredForMuxed ||
+          w.code == WarningCode.memoPresentWithMuxed,
+    );
+  }
+
+  void _convertToGAddress() {
+    final baseG = _muxedBaseG;
+    if (baseG == null) return;
+    _addressController.text = baseG;
+    _inputMode = _InputMode.manual;
+    _analyzeManual();
+  }
+
+  // ── build ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -78,62 +159,47 @@ class _DepositScreenState extends State<DepositScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Address Input
-              TextField(
-                controller: _addressController,
-                decoration: const InputDecoration(
-                  labelText: 'Destination Address',
-                  hintText: 'G... or M... address',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.account_balance_wallet),
-                ),
-                onChanged: (_) => _analyzeAddress(),
-              ),
-              const SizedBox(height: 16),
-
-              // Memo Type Selector
-              Row(
-                children: [
-                  const Text('Memo Type:'),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'id', label: Text('ID')),
-                        ButtonSegment(value: 'text', label: Text('Text')),
-                      ],
-                      selected: {_selectedMemoType},
-                      onSelectionChanged: (Set<String> selection) {
-                        setState(() {
-                          _selectedMemoType = selection.first;
-                          _analyzeAddress();
-                        });
-                      },
-                    ),
+              // ── mode selector ──────────────────────────────────────────
+              SegmentedButton<_InputMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: _InputMode.manual,
+                    label: Text('Manual'),
+                    icon: Icon(Icons.edit),
+                  ),
+                  ButtonSegment(
+                    value: _InputMode.uri,
+                    label: Text('SEP-0007 URI'),
+                    icon: Icon(Icons.link),
                   ),
                 ],
+                selected: {_inputMode},
+                onSelectionChanged: (Set<_InputMode> s) {
+                  setState(() {
+                    _inputMode = s.first;
+                    _errorMessage = null;
+                    _routingResult = null;
+                    _uriParams = null;
+                  });
+                },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-              // Memo Input
-              TextField(
-                controller: _memoController,
-                decoration: const InputDecoration(
-                  labelText: 'Memo (optional)',
-                  hintText: 'Enter routing ID',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.note),
-                ),
-                onChanged: (_) => _analyzeAddress(),
-              ),
-              const SizedBox(height: 16),
+              if (_inputMode == _InputMode.manual) ...[
+                _buildManualInputs(),
+              ] else ...[
+                _buildUriInput(),
+              ],
 
-              // QR Scanner Mock Button
+              const SizedBox(height: 8),
+
+              // ── QR scanner mock ────────────────────────────────────────
               OutlinedButton.icon(
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('QR scanner integration would go here'),
+                      content:
+                          Text('QR scanner integration would go here'),
                     ),
                   );
                 },
@@ -142,60 +208,23 @@ class _DepositScreenState extends State<DepositScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Error Display
+              // ── error display ──────────────────────────────────────────
               if (_errorMessage != null)
-                Card(
-                  color: Colors.red.shade50,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error, color: Colors.red),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: const TextStyle(color: Colors.red),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _buildErrorBanner(_errorMessage!),
 
-              // Routing Result Display
+              // ── M-address + memo conflict card ─────────────────────────
+              if (_hasMuxedMemoConflict && _muxedBaseG != null)
+                _buildConflictCard(_muxedBaseG!),
+
+              // ── routing result ─────────────────────────────────────────
               if (_routingResult != null) ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Routing Analysis',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const Divider(),
-                        _buildResultRow('Source', _routingResult!.source.name),
-                        if (_routingResult!.idString != null)
-                          _buildResultRow('Routing ID', _routingResult!.idString!),
-                        const SizedBox(height: 8),
-                        if (_routingResult!.warnings.isNotEmpty) ...[
-                          const Text(
-                            'Warnings:',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 8),
-                          ..._routingResult!.warnings.map((warning) {
-                            return _buildWarningCard(warning);
-                          }),
-                        ],
-                        if (_routingResult!.destinationError != null)
-                          _buildErrorCard(_routingResult!.destinationError!),
-                      ],
-                    ),
-                  ),
-                ),
+                _buildRoutingResult(_routingResult!),
+              ],
+
+              // ── URI params summary ─────────────────────────────────────
+              if (_uriParams != null) ...[
+                const SizedBox(height: 12),
+                _buildUriParamsSummary(_uriParams!),
               ],
             ],
           ),
@@ -203,6 +232,243 @@ class _DepositScreenState extends State<DepositScreen> {
       ),
     );
   }
+
+  // ── input sections ───────────────────────────────────────────────────────
+
+  Widget _buildManualInputs() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('addressField'),
+          controller: _addressController,
+          decoration: const InputDecoration(
+            labelText: 'Destination Address',
+            hintText: 'G... or M... address',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.account_balance_wallet),
+          ),
+          onChanged: (_) => _analyzeManual(),
+        ),
+        const SizedBox(height: 16),
+
+        // Memo type selector — includes hash and return
+        Row(
+          children: [
+            const Text('Memo Type:'),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'id', label: Text('ID')),
+                  ButtonSegment(value: 'text', label: Text('Text')),
+                  ButtonSegment(value: 'hash', label: Text('Hash')),
+                  ButtonSegment(value: 'return', label: Text('Return')),
+                ],
+                selected: {_selectedMemoType},
+                onSelectionChanged: (Set<String> selection) {
+                  setState(() {
+                    _selectedMemoType = selection.first;
+                    _analyzeManual();
+                  });
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        TextField(
+          key: const Key('memoField'),
+          controller: _memoController,
+          decoration: const InputDecoration(
+            labelText: 'Memo (optional)',
+            hintText: 'Enter routing ID',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.note),
+          ),
+          onChanged: (_) => _analyzeManual(),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _buildUriInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('uriField'),
+          controller: _uriController,
+          decoration: const InputDecoration(
+            labelText: 'SEP-0007 URI',
+            hintText: 'web+stellar:pay?destination=G...&memo=123&memo_type=MEMO_ID',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.link),
+          ),
+          maxLines: 3,
+          onChanged: (_) => _analyzeUri(),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  // ── result cards ─────────────────────────────────────────────────────────
+
+  Widget _buildErrorBanner(String message) {
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Row(
+          children: [
+            Icon(Icons.error,
+                color: Theme.of(context).colorScheme.onErrorContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// High-contrast conflict card shown when an M-address is used with a memo.
+  Widget _buildConflictCard(String baseG) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      color: cs.errorContainer,
+      margin: const EdgeInsets.only(bottom: 12.0),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    color: cs.onErrorContainer, size: 24),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'M-address + memo conflict',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: cs.onErrorContainer,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Memo is ignored when routing via an M-address. '
+              'Convert to the base G-address to route with the memo instead.',
+              style: TextStyle(color: cs.onErrorContainer),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: cs.onErrorContainer,
+                foregroundColor: cs.errorContainer,
+              ),
+              onPressed: _convertToGAddress,
+              icon: const Icon(Icons.swap_horiz),
+              label: const Text(
+                'Convert to G-address',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              baseG,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                color: cs.onErrorContainer.withAlpha(180),
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRoutingResult(RoutingResult result) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Routing Analysis',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const Divider(),
+            _buildResultRow('Source', result.source.name),
+            if (result.destinationBaseAccount != null)
+              _buildResultRow(
+                  'Destination', result.destinationBaseAccount!),
+            if (result.idString != null)
+              _buildResultRow('Routing ID', result.idString!),
+            const SizedBox(height: 8),
+            if (result.warnings.isNotEmpty) ...[
+              const Text(
+                'Warnings:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ...result.warnings.map(_buildWarningCard),
+            ],
+            if (result.destinationError != null)
+              _buildDestinationErrorCard(result.destinationError!),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUriParamsSummary(Sep7PayParams params) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'SEP-0007 Parameters',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const Divider(),
+            if (params.amount != null)
+              _buildResultRow('Amount', params.amount!),
+            if (params.assetCode != null)
+              _buildResultRow('Asset', params.assetCode!),
+            if (params.memo != null)
+              _buildResultRow('Memo', params.memo!),
+            if (params.memoType != null)
+              _buildResultRow('Memo type', params.memoType!),
+            if (params.msg != null)
+              _buildResultRow('Message', params.msg!),
+            if (params.networkPassphrase != null)
+              _buildResultRow('Network', params.networkPassphrase!),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── shared helper widgets ─────────────────────────────────────────────────
 
   Widget _buildResultRow(String label, String value) {
     return Padding(
@@ -217,45 +483,45 @@ class _DepositScreenState extends State<DepositScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
-          Expanded(
-            child: Text(value),
-          ),
+          Expanded(child: Text(value)),
         ],
       ),
     );
   }
 
   Widget _buildWarningCard(RoutingWarning warning) {
-    Color bgColor;
-    Color iconColor;
-    IconData icon;
+    final cs = Theme.of(context).colorScheme;
+
+    final Color bg;
+    final Color fg;
+    final IconData icon;
 
     switch (warning.severity) {
-      case 'error':
-        bgColor = Colors.red.shade50;
-        iconColor = Colors.red;
+      case WarningSeverity.error:
+        bg = cs.errorContainer;
+        fg = cs.onErrorContainer;
         icon = Icons.error;
         break;
-      case 'warn':
-        bgColor = Colors.orange.shade50;
-        iconColor = Colors.orange;
+      case WarningSeverity.warn:
+        bg = cs.tertiaryContainer;
+        fg = cs.onTertiaryContainer;
         icon = Icons.warning;
         break;
       default:
-        bgColor = Colors.blue.shade50;
-        iconColor = Colors.blue;
+        bg = cs.secondaryContainer;
+        fg = cs.onSecondaryContainer;
         icon = Icons.info;
     }
 
     return Card(
-      color: bgColor,
+      color: bg,
       margin: const EdgeInsets.only(bottom: 8.0),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: iconColor, size: 20),
+            Icon(icon, color: fg, size: 20),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -264,11 +530,10 @@ class _DepositScreenState extends State<DepositScreen> {
                   Text(
                     warning.code,
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: iconColor,
-                    ),
+                        fontWeight: FontWeight.bold, color: fg),
                   ),
-                  Text(warning.message),
+                  Text(warning.message,
+                      style: TextStyle(color: fg)),
                 ],
               ),
             ),
@@ -278,14 +543,15 @@ class _DepositScreenState extends State<DepositScreen> {
     );
   }
 
-  Widget _buildErrorCard(DestinationError error) {
+  Widget _buildDestinationErrorCard(DestinationError error) {
+    final cs = Theme.of(context).colorScheme;
     return Card(
-      color: Colors.red.shade50,
+      color: cs.errorContainer,
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Row(
           children: [
-            const Icon(Icons.error, color: Colors.red),
+            Icon(Icons.error, color: cs.onErrorContainer),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -293,12 +559,12 @@ class _DepositScreenState extends State<DepositScreen> {
                 children: [
                   Text(
                     error.code,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.red,
-                    ),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: cs.onErrorContainer),
                   ),
-                  Text(error.message),
+                  Text(error.message,
+                      style: TextStyle(color: cs.onErrorContainer)),
                 ],
               ),
             ),
