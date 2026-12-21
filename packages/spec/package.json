@@ -7,8 +7,25 @@
   "files": [
     "vectors.json",
     "schema.json",
-    "index.js"
+    "regex.json",
+    "version.json",
+    "vectors",
+    "index.js",
+    "index.d.ts"
   ],
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "require": "./index.js",
+      "default": "./index.js"
+    },
+    "./vectors": "./vectors.json",
+    "./schema": "./schema.json",
+    "./regex": "./regex.json",
+    "./version": "./version.json",
+    "./vectors/*": "./vectors/*.json",
+    "./package.json": "./package.json"
+  },
   "author": "",
   "license": "ISC"
 }
