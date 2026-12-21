@@ -16,6 +16,7 @@ const ROOT = path.join(__dirname, "..");
 const VECTOR_FILES = [
   "spec/vectors.json",
   "spec/vectors/extract_routing.json",
+  "spec/vectors/memo-text-utf8.json",
   "packages/spec/vectors.json",
 ];
 
