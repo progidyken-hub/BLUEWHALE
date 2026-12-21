@@ -1,4 +1,5 @@
 import React, { CSSProperties } from 'react';
+import { getAddressInputTranslations } from '../i18n';
 
 /** Stellar memo types, as accepted by `extractRouting`'s `memoType`. */
 export type MemoType = 'none' | 'id' | 'text' | 'hash' | 'return';
@@ -32,6 +33,8 @@ interface MemoFieldProps {
   onMemoTypeChange?: (memoType: MemoType) => void;
   /** Memo types offered in the selector, in order. Defaults to all five. */
   memoTypes?: MemoType[];
+  /** Locale used to localize visible labels, placeholders, and aria-labels. */
+  locale?: string;
   /** Additional CSS class names merged onto the root element. */
   className?: string;
   /** Inline styles applied to the root element. */
@@ -56,11 +59,13 @@ export const MemoField: React.FC<MemoFieldProps> = ({
   memoType = 'text',
   onMemoTypeChange,
   memoTypes = DEFAULT_MEMO_TYPES,
+  locale,
   className,
   style,
 }) => {
   if (!isVisible) return null;
 
+  const t = getAddressInputTranslations(locale);
   const rootClass = ['bw-memo-field', className].filter(Boolean).join(' ');
   const showTypeSelect = typeof onMemoTypeChange === 'function';
 
@@ -74,7 +79,7 @@ export const MemoField: React.FC<MemoFieldProps> = ({
         className="bw-memo-field__label"
         style={{ fontSize: '0.875rem', fontWeight: '500', color: '#475569', marginBottom: '0.25rem' }}
       >
-        Memo (Optional)
+        {t.memoLabel}
       </label>
       {/*
         The row wraps on its own: the select prefers ~10rem, the input ~14rem
@@ -89,7 +94,7 @@ export const MemoField: React.FC<MemoFieldProps> = ({
       >
         {showTypeSelect && (
           <select
-            aria-label="Memo type"
+            aria-label={t.memoTypeAriaLabel}
             className="bw-memo-field__type"
             value={memoType}
             onChange={(e) => onMemoTypeChange(e.target.value as MemoType)}
@@ -97,7 +102,7 @@ export const MemoField: React.FC<MemoFieldProps> = ({
           >
             {memoTypes.map((type) => (
               <option key={type} value={type}>
-                {MEMO_TYPE_LABELS[type]}
+                {t.memoTypeLabels[type] ?? MEMO_TYPE_LABELS[type]}
               </option>
             ))}
           </select>
@@ -105,7 +110,7 @@ export const MemoField: React.FC<MemoFieldProps> = ({
         <input
           id="memo-input"
           type="text"
-          placeholder="Enter memo here"
+          placeholder={t.memoPlaceholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={showTypeSelect && memoType === 'none'}
@@ -117,7 +122,7 @@ export const MemoField: React.FC<MemoFieldProps> = ({
         className="bw-memo-field__hint"
         style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}
       >
-        A memo is sometimes required by exchanges.
+        {t.memoHint}
       </div>
     </div>
   );

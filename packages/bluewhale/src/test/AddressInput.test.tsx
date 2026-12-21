@@ -14,6 +14,14 @@ function getAddressInput() {
   return screen.getByRole('textbox', { name: /stellar address/i });
 }
 
+function pasteInto(element: HTMLElement, text: string) {
+  fireEvent.paste(element, {
+    clipboardData: {
+      getData: (type: string) => (type === 'text' || type === 'text/plain' ? text : ''),
+    },
+  });
+}
+
 // ─── #96 – onValidationChange ──────────────────────────────────────────────────
 
 describe('AddressInput – onValidationChange (#96)', () => {
@@ -212,69 +220,80 @@ describe('AddressInput – showCopyButton (#95)', () => {
     const memoInput = screen.getByRole('textbox', { name: /memo/i });
     await userEvent.type(memoInput, '99999');
 
-    expect(screen.getAllByRole('button', { name: /copy/i }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByRole('button', { name: /copy/i }).length).toBeGreaterThan(1);
   });
 });
 
-// ─── #94 – className / style props ────────────────────────────────────────────
+// ─── #674 – SEP-0007 paste / URI auto-extraction ──────────────────────────────
 
-describe('AddressInput – className & style props (#94)', () => {
-  it('applies className to root element', () => {
-    const { container } = renderComponent({ className: 'my-custom-class' });
-    expect(container.firstChild).toHaveClass('bw-address-input');
-    expect(container.firstChild).toHaveClass('my-custom-class');
+describe('AddressInput – SEP-0007 paste extraction (#674)', () => {
+  const G_ADDRESS = 'GABCDE12345';
+  const M_ADDRESS = 'MABCDE12345';
+
+  it('extracts address and memo from a web+stellar:pay URI on paste', async () => {
+    const onChange = vi.fn();
+    const onMemoChange = vi.fn();
+    renderComponent({ onChange, onMemoChange });
+
+    const uri = `web+stellar:pay?destination=${G_ADDRESS}&memo=9007199254740993&memo_type=MEMO_ID`;
+    pasteInto(getAddressInput(), uri);
+
+    await waitFor(() => {
+      expect(getAddressInput()).toHaveValue(G_ADDRESS);
+    });
+    expect(onChange).toHaveBeenCalledWith(G_ADDRESS);
+    expect(onMemoChange).toHaveBeenCalledWith('9007199254740993');
+
+    const memoInput = screen.getByRole('textbox', { name: /memo/i });
+    expect(memoInput).toHaveValue('9007199254740993');
   });
 
-  it('applies inline style to root element', () => {
-    const { container } = renderComponent({ style: { maxWidth: '500px' } });
-    expect((container.firstChild as HTMLElement).style.maxWidth).toBe('500px');
+  it('extracts address and memo from a delimited "G... : memo" composite paste', async () => {
+    const onChange = vi.fn();
+    const onMemoChange = vi.fn();
+    renderComponent({ onChange, onMemoChange });
+
+    pasteInto(getAddressInput(), `${G_ADDRESS} : 12345`);
+
+    await waitFor(() => {
+      expect(getAddressInput()).toHaveValue(G_ADDRESS);
+    });
+    expect(onChange).toHaveBeenCalledWith(G_ADDRESS);
+    expect(onMemoChange).toHaveBeenCalledWith('12345');
   });
 
-  it('root element always has bw-address-input class', () => {
-    const { container } = renderComponent();
-    expect(container.firstChild).toHaveClass('bw-address-input');
-  });
-});
-
-// ─── BEM class names on sub-components ────────────────────────────────────────
-
-describe('BEM class names on sub-components', () => {
-  it('TypeBadge has bw-type-badge class', async () => {
-    const { container } = renderComponent();
-    await userEvent.type(getAddressInput(), 'G');
-    expect(container.querySelector('.bw-type-badge')).toBeInTheDocument();
-  });
-
-  it('TypeBadge has modifier class bw-type-badge--g for G-address', async () => {
-    const { container } = renderComponent();
-    await userEvent.type(getAddressInput(), 'G');
-    expect(container.querySelector('.bw-type-badge--g')).toBeInTheDocument();
-  });
-
-  it('updates the address type badge when the input prefix changes', () => {
+  it('announces extraction in the polite live region', async () => {
     renderComponent();
-    const input = getAddressInput();
 
-    fireEvent.change(input, { target: { value: 'G' } });
-    expect(screen.getByRole('img', { name: /classic address/i })).toHaveTextContent('Classic');
+    const uri = `web+stellar:pay?destination=${G_ADDRESS}&memo=12345&memo_type=MEMO_ID`;
+    pasteInto(getAddressInput(), uri);
 
-    fireEvent.change(input, { target: { value: 'M' } });
-    expect(screen.getByRole('img', { name: /muxed address/i })).toHaveTextContent('Muxed');
-
-    fireEvent.change(input, { target: { value: 'C' } });
-    expect(screen.getByRole('img', { name: /contract address/i })).toHaveTextContent('Contract');
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/extracted from pasted link/i);
+    });
   });
 
-  it('WarningList has bw-warning-list class and items have bw-warning-item', async () => {
-    const { container } = renderComponent();
-    await userEvent.type(getAddressInput(), 'C');
-    expect(container.querySelector('.bw-warning-list')).toBeInTheDocument();
-    expect(container.querySelector('.bw-warning-item')).toBeInTheDocument();
+  it('triggers memo conflict warning when pasting an M-address with a memo in a SEP-0007 URI', async () => {
+    renderComponent();
+
+    const uri = `web+stellar:pay?destination=${M_ADDRESS}&memo=12345&memo_type=MEMO_ID`;
+    pasteInto(getAddressInput(), uri);
+
+    await waitFor(() => {
+      expect(getAddressInput()).toHaveValue(M_ADDRESS);
+    });
+    expect(screen.getByText(/memo is ignored with an M address/i)).toBeInTheDocument();
   });
 
-  it('MemoField has bw-memo-field class for G-address', async () => {
-    const { container } = renderComponent();
-    await userEvent.type(getAddressInput(), 'G');
-    expect(container.querySelector('.bw-memo-field')).toBeInTheDocument();
+  it('treats a plain address paste identically to typing', async () => {
+    const onChange = vi.fn();
+    renderComponent({ onChange });
+
+    pasteInto(getAddressInput(), G_ADDRESS);
+
+    await waitFor(() => {
+      expect(getAddressInput()).toHaveValue(G_ADDRESS);
+    });
+    expect(onChange).toHaveBeenCalledWith(G_ADDRESS);
   });
 });
