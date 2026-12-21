@@ -1,0 +1,258 @@
+{
+  "$schema": "../schema.json#/$defs/sep0007UriVectors",
+  "suite": "sep0007-uris",
+  "spec": "SEP-0007",
+  "description": "Canonical SEP-0007 web+stellar:pay URI test vectors covering positive, negative, and security scenarios shared across all SDKs.",
+  "cases": [
+    {
+      "id": "valid-g-destination",
+      "description": "Minimal valid payment URI with a G-address destination.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+      "expected": {
+        "valid": true,
+        "destination": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7"
+      }
+    },
+    {
+      "id": "valid-m-destination",
+      "description": "Valid payment URI with an M-address (muxed) destination.",
+      "uri": "web+stellar:pay?destination=MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB5S7R",
+      "expected": {
+        "valid": true,
+        "destination": "MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB5S7R"
+      }
+    },
+    {
+      "id": "valid-c-destination",
+      "description": "Valid payment URI with a C-address (contract) destination.",
+      "uri": "web+stellar:pay?destination=CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4",
+      "expected": {
+        "valid": true,
+        "destination": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4"
+      }
+    },
+    {
+      "id": "valid-amount-and-asset",
+      "description": "Valid payment URI with amount, asset code, and issuer.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&amount=12.5&asset_code=USDC&asset_issuer=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "expected": {
+        "valid": true,
+        "destination": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+        "amount": "12.5",
+        "asset_code": "USDC",
+        "asset_issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+      }
+    },
+    {
+      "id": "memo-id-small",
+      "description": "MEMO_ID with a small integer value.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_ID&memo=42",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_ID",
+        "memo": "42"
+      }
+    },
+    {
+      "id": "memo-id-2pow53-plus-1",
+      "description": "MEMO_ID at 2^53+1, beyond IEEE-754 safe integer range; must be preserved as a string.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_ID&memo=9007199254740993",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_ID",
+        "memo": "9007199254740993"
+      }
+    },
+    {
+      "id": "memo-id-max-u64",
+      "description": "MEMO_ID at 2^64-1, the maximum unsigned 64-bit value.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_ID&memo=18446744073709551615",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_ID",
+        "memo": "18446744073709551615"
+      }
+    },
+    {
+      "id": "memo-id-overflow",
+      "description": "MEMO_ID exceeding 2^64-1 must be rejected.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_ID&memo=18446744073709551616",
+      "expected": {
+        "valid": false,
+        "error": "invalid_memo_id"
+      }
+    },
+    {
+      "id": "memo-text-numeric",
+      "description": "MEMO_TEXT containing only digits.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_TEXT&memo=123456",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_TEXT",
+        "memo": "123456"
+      }
+    },
+    {
+      "id": "memo-text-non-numeric",
+      "description": "MEMO_TEXT containing non-numeric characters.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_TEXT&memo=invoice-42",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_TEXT",
+        "memo": "invoice-42"
+      }
+    },
+    {
+      "id": "memo-text-percent-encoded-utf8",
+      "description": "MEMO_TEXT with percent-encoded UTF-8 characters.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_TEXT&memo=caf%C3%A9%20%E2%9C%93",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_TEXT",
+        "memo": "café ✓"
+      }
+    },
+    {
+      "id": "memo-text-max-28-bytes",
+      "description": "MEMO_TEXT exactly 28 bytes long is valid.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_TEXT&memo=1234567890123456789012345678",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_TEXT",
+        "memo": "1234567890123456789012345678"
+      }
+    },
+    {
+      "id": "memo-text-over-28-bytes",
+      "description": "MEMO_TEXT longer than 28 bytes must be rejected.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_TEXT&memo=12345678901234567890123456789",
+      "expected": {
+        "valid": false,
+        "error": "memo_text_too_long"
+      }
+    },
+    {
+      "id": "memo-hash",
+      "description": "MEMO_HASH with a 32-byte hex-encoded hash.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_HASH&memo=0000000000000000000000000000000000000000000000000000000000000000",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_HASH",
+        "memo": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "id": "memo-return",
+      "description": "MEMO_RETURN with a 32-byte hex-encoded hash.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_RETURN&memo=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "expected": {
+        "valid": true,
+        "memo_type": "MEMO_RETURN",
+        "memo": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      }
+    },
+    {
+      "id": "uppercase-scheme",
+      "description": "Uppercase WEB+STELLAR: scheme must be accepted case-insensitively.",
+      "uri": "WEB+STELLAR:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+      "expected": {
+        "valid": true,
+        "destination": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7"
+      }
+    },
+    {
+      "id": "mixed-case-scheme",
+      "description": "Mixed-case Web+Stellar: scheme must be accepted case-insensitively.",
+      "uri": "Web+Stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+      "expected": {
+        "valid": true,
+        "destination": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7"
+      }
+    },
+    {
+      "id": "embedded-question-mark-in-callback",
+      "description": "A literal '?' inside the callback value must not truncate the query string.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&callback=https%3A%2F%2Fexample.com%2Fcb%3Fa%3D1%3Fb%3D2&amount=5",
+      "expected": {
+        "valid": true,
+        "callback": "https://example.com/cb?a=1?b=2",
+        "amount": "5"
+      }
+    },
+    {
+      "id": "duplicate-query-first-wins",
+      "description": "Duplicate query parameters must resolve to the first occurrence.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&amount=1&amount=2",
+      "expected": {
+        "valid": true,
+        "amount": "1"
+      }
+    },
+    {
+      "id": "prototype-pollution-proto",
+      "description": "A __proto__ query key must not pollute the parsed object prototype.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&__proto__=polluted",
+      "expected": {
+        "valid": true,
+        "destination": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+        "prototype_polluted": false
+      }
+    },
+    {
+      "id": "prototype-pollution-constructor",
+      "description": "A constructor query key must not pollute the parsed object prototype.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&constructor=evil",
+      "expected": {
+        "valid": true,
+        "destination": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+        "prototype_polluted": false
+      }
+    },
+    {
+      "id": "unsupported-tx-operation",
+      "description": "The tx operation is not supported for payment URIs and must be rejected.",
+      "uri": "web+stellar:tx?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+      "expected": {
+        "valid": false,
+        "error": "unsupported_operation"
+      }
+    },
+    {
+      "id": "missing-destination",
+      "description": "A payment URI without a destination must be rejected.",
+      "uri": "web+stellar:pay?amount=10",
+      "expected": {
+        "valid": false,
+        "error": "missing_destination"
+      }
+    },
+    {
+      "id": "malformed-percent-encoding",
+      "description": "Malformed percent-encoding (%ZZ) must be rejected.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_TEXT&memo=%ZZ",
+      "expected": {
+        "valid": false,
+        "error": "malformed_encoding"
+      }
+    },
+    {
+      "id": "invalid-destination-checksum",
+      "description": "A destination with an invalid checksum must be rejected.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN8",
+      "expected": {
+        "valid": false,
+        "error": "invalid_destination"
+      }
+    },
+    {
+      "id": "error-does-not-leak-secret",
+      "description": "Error responses must not echo raw secret values from the URI.",
+      "uri": "web+stellar:pay?destination=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7&memo_type=MEMO_TEXT&memo=%ZZ&secret=SBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN",
+      "expected": {
+        "valid": false,
+        "error": "malformed_encoding",
+        "leaks_secret": false
+      }
+    }
+  ]
+}
