@@ -78,6 +78,55 @@ func TestExtractRouting_FromHorizonPayment(t *testing.T) {
 	}
 }
 
+func TestExtractRouting_NilTransactionDoesNotPanic(t *testing.T) {
+	payment := operations.Payment{To: testBaseG}
+	got := ExtractRouting(payment)
+	if got.DestinationBaseAccount != testBaseG {
+		t.Errorf("DestinationBaseAccount = %q, want %q", got.DestinationBaseAccount, testBaseG)
+	}
+	if got.RoutingSource != "none" {
+		t.Errorf("RoutingSource = %q, want %q", got.RoutingSource, "none")
+	}
+}
+
+func TestExtractRouting_ContractSenderDetected(t *testing.T) {
+	payment := newPayment(testBaseG, "id", "100")
+	payment.From = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+	got := ExtractRouting(payment)
+	if got.RoutingSource != "none" {
+		t.Errorf("RoutingSource = %q, want %q", got.RoutingSource, "none")
+	}
+	if got.DestinationError == nil {
+		t.Errorf("expected DestinationError for contract sender, got nil")
+	}
+}
+
+func TestExtractRouting_PathPayments(t *testing.T) {
+	t.Run("strict_receive", func(t *testing.T) {
+		op := operations.PathPaymentStrictReceive{To: testBaseG}
+		op.Transaction = &horizon.Transaction{MemoType: "id", Memo: "100"}
+		got := ExtractRoutingFromPathPaymentStrictReceive(op)
+		if got.DestinationBaseAccount != testBaseG {
+			t.Errorf("DestinationBaseAccount = %q, want %q", got.DestinationBaseAccount, testBaseG)
+		}
+		if got.RoutingSource != "memo" {
+			t.Errorf("RoutingSource = %q, want %q", got.RoutingSource, "memo")
+		}
+	})
+
+	t.Run("strict_send", func(t *testing.T) {
+		op := operations.PathPaymentStrictSend{To: testBaseG}
+		op.Transaction = &horizon.Transaction{MemoType: "id", Memo: "100"}
+		got := ExtractRoutingFromPathPaymentStrictSend(op)
+		if got.DestinationBaseAccount != testBaseG {
+			t.Errorf("DestinationBaseAccount = %q, want %q", got.DestinationBaseAccount, testBaseG)
+		}
+		if got.RoutingSource != "memo" {
+			t.Errorf("RoutingSource = %q, want %q", got.RoutingSource, "memo")
+		}
+	})
+}
+
 func TestMapResultToSeverity(t *testing.T) {
 	tests := []struct {
 		name   string
