@@ -1,4 +1,4 @@
-import { BASE32_CHARS } from "./base32";
+import { lookupBase32CharCode } from "./base32";
 import { verifyCrc16Checksum } from "./crc16";
 
 /** Error codes {@link decodeStrKey} can report. */
@@ -102,7 +102,7 @@ export function decodeStrKey(input: unknown, options: StrKeyDecodeOptions = {}):
   let bits = 0;
   let n = 0;
   for (let i = 0; i < address.length; i++) {
-    const value = BASE32_CHARS.indexOf(address[i]);
+    const value = lookupBase32CharCode(address.charCodeAt(i));
     if (value < 0) return fail("INVALID_BASE32");
     buffer = ((buffer << 5) | value) & 0xfff;
     bits += 5;

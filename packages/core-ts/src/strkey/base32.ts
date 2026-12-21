@@ -4,6 +4,13 @@ export const BASE32_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 /** Marks a byte that is not in the RFC 4648 base32 alphabet. */
 const INVALID_BASE32 = 0xff;
 
+/** Resolves an uppercase ASCII base32 character code in O(1) without scanning. */
+export function lookupBase32CharCode(code: number): number {
+  if (code < 0 || code >= 256) return -1;
+  const v = BASE32_LOOKUP[code];
+  return v === INVALID_BASE32 ? -1 : v;
+}
+
 /**
  * Character code -> 5-bit value for every byte value. Lowercase letters map
  * like their uppercase forms, so decoding needs no `toUpperCase()` copy, and
